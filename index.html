@@ -147,7 +147,7 @@ progress{width:100%;accent-color:var(--amb)}
 </header>
 
 <div id="guide">
-  <div class="row"><b>はじめての方へ</b><span class="sp"></span><button id="guideX">閉じる</button></div>
+  <div class="row"><b>はじめての方へ</b><a href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener" style="color:var(--amb)">動画つきトリセツを見る</a><span class="sp"></span><button id="guideX">閉じる</button></div>
   <ol><li>▶ を押すと、ドラムとコードが流れます</li><li>上の小節をクリックし、下のコードを押すと入れ替わります</li><li>真ん中の「● 録音」を押して歌うと、メロディになります</li><li>「書き出す」で MP3 にして聴かせられます</li></ol>
 </div>
 
@@ -287,6 +287,7 @@ progress{width:100%;accent-color:var(--amb)}
 <dialog id="msgDlg"><h2 id="msgT"></h2><div id="msgB" style="white-space:pre-wrap"></div><div class="row end"><button id="msgCopy" hidden>この内容をコピー</button><button class="main" data-close>閉じる</button></div></dialog>
 
 <dialog id="helpDlg"><h2>使い方</h2>
+  <p><a class="btn main" id="manLink" style="display:inline-flex;align-items:center;text-decoration:none" href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener">動画つきトリセツを開く</a></p><p class="info">実際の画面の動きを見ながら、順番に覚えられます。</p>
   <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
   <h3>鼻歌</h3><ul><li>「● 録音」を押すと 1 小節のカウントが鳴り、曲が始まります。「止める」かスペースキーで終わると音符になります</li><li>有線のイヤホンがおすすめです。無線のイヤホンは音が遅れて届くので、声がずれたら「声のずれ」で合わせてください(次の録音にも使われます)</li><li>別のアプリで録った録音を使うときは、曲と同じ速さで歌ってください。イヤホンで聴きながら録ると、伴奏の音が入りません</li><li>「ラララ」「タタタ」と区切ると読み取りやすくなります</li><li>余計な音を拾うときは「感度」を左へ、音が細切れになるときは「短い音を強くまとめる」にします。録音し直さなくても、その場で読み直します</li><li>1 小節目より前から食って入る歌は、カウントの間に歌い始めてかまいません</li><li>スピーカーで聴きながら録ると、マイクに入った伴奏を自動で消します。きれいに録るにはイヤホンがおすすめです</li><li>「録音を保存」で、伴奏と重ねた歌、または声だけを保存できます</li><li>録音の声は、曲の速さを変えても伸び縮みしません</li></ul>
   <h3>持ち込み MIDI</h3><ul><li>「開く」かドラッグ&ドロップで開くと、全部のパートがそのまま鳴ります。「持ち込み MIDI」を押すと欄が開き、パートごとに音、ソロ、音色、音量を変えられます</li><li>「直す」を押すと、そのパートがメロディ欄に移り、音符を編集できます</li><li>書き出し方を選べるときは「フォーマット 1」がおすすめです。パートの名前が残ります</li></ul>
