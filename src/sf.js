@@ -59,8 +59,13 @@ const GMN='ピアノ,明るいピアノ,エレクトリック・グランド,ホ
 let MID=null,midSaved=null,midT=0;
 const MCOL=['#46e0f0','#4aa3ff','#6f8fc0','#8f86ff','#6c8bbd','#4fa8a0','#4fae72','#8ff08f','#20c8f0','#10dca8','#ff9f3a','#e07fb0'];
 const PSEL={};
-const spbOf=pb=>60/S.bpm*(MID&&MID.tm&&MID.tm[pb]||1);
+const spbOf=pb=>60/S.bpm*(MID&&MID.tm&&MID.tm[Math.max(0,pb)]||1);
 const barsTime=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=spbOf(i)*beatsPB();return t};
+const beatSec=b=>{if(b<0)return b*spbOf(0);const bp=beatsPB(),i=Math.min(S.chords.length,Math.floor(b/bp+1e-9));return barsTime(0,i)+(b-i*bp)*spbOf(i)}; // 曲の頭から数えた拍 → 秒
+/* 1 小節目より前から始まる歌か */
+const preNotes=()=>S.mel.notes.some(n=>n[1]<-1e-6);
+function preVoice(){if(!REC||!S.mel.recOn)return false;const i=voiceMask(REC).indexOf(1);return i>=0&&beatSec(S.mel.recBeat||0)+i*REC.tr.hop+.12-REC.anchor<-.12&&REC.buf.duration-REC.anchor+beatSec(S.mel.recBeat||0)>0}
+const hasPre=()=>(S.mel.on&&preNotes())||preVoice();
 const midIdx=new WeakMap(); // 小節ごとの音符の早見表
 function midBar(part,pb){const bp=beatsPB();let m=midIdx.get(part.notes);if(!m||m.bp!==bp){m={bp,b:[]};for(const n of part.notes)(m.b[Math.floor(n[1]/bp+1e-6)]||(m.b[Math.floor(n[1]/bp+1e-6)]=[])).push(n);midIdx.set(part.notes,m)}return m.b[pb]||[]}
 let mbus=[];

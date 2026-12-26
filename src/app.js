@@ -22,8 +22,8 @@ const fileBase=()=>(S.title||'無題の曲').replace(/[\\/:*?"<>|\u0000-\u001f]/
 function keepMid(){if(MID===midSaved)return;clearTimeout(midT);midT=setTimeout(async()=>{const m=MID;try{const d=await idb(),t=d.transaction('f','readwrite').objectStore('f');if(m)t.put(m,'mid');else t.delete('mid');midSaved=m}catch(e){}},300)}
 async function loadMid(){try{const d=await idb();const v=await new Promise((ok,ng)=>{const r=d.transaction('f').objectStore('f').get('mid');r.onsuccess=()=>ok(r.result);r.onerror=ng});if(v&&!MID&&!hist.length){MID=midSaved=checkMid(v);render();ensureSf().catch(()=>{})}}catch(e){}}
 function idb(){return new Promise((ok,ng)=>{const r=indexedDB.open('mmkpc',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}
-async function keepRec(){try{const d=await idb(),t=d.transaction('f','readwrite').objectStore('f');if(REC)t.put({bytes:REC.bytes,name:REC.name,mime:REC.mime,anchor:REC.anchor},'rec');else t.delete('rec')}catch(e){}}
-async function loadRec(){try{const d=await idb();const v=await new Promise((ok,ng)=>{const r=d.transaction('f').objectStore('f').get('rec');r.onsuccess=()=>ok(r.result);r.onerror=ng});if(v&&!REC){REC=await makeRec(v.bytes,v.name,v.mime,v.anchor);render()}}catch(e){}}
+async function keepRec(){try{const d=await idb(),t=d.transaction('f','readwrite').objectStore('f');if(REC)t.put({bytes:REC.bytes,name:REC.name,mime:REC.mime,anchor:REC.anchor,leak:!!REC.leak},'rec');else t.delete('rec')}catch(e){}}
+async function loadRec(){try{const d=await idb();const v=await new Promise((ok,ng)=>{const r=d.transaction('f').objectStore('f').get('rec');r.onsuccess=()=>ok(r.result);r.onerror=ng});if(v&&!REC){REC=await makeRec(v.bytes,v.name,v.mime,v.anchor);REC.leak=!!v.leak;render()}}catch(e){}}
 async function makeRec(bytes,name,mime,anchor){if(!initAudio())throw 0;const buf=await new Promise((ok,ng)=>ctx.decodeAudioData(bytes.slice(0),ok,ng));return {buf,anchor,bytes,name,mime}}
 
 /* ========= 小節と区切り ========= */
@@ -42,7 +42,7 @@ function setSection(a,b,name){ // a〜b(両端を含む)に名前を付ける。
     if(x<a)out.push({...s,bars:a-x});if(y>b)out.push({name:s.name,bar:b+2,bars:y-b})}
   if(name)out.push({name,bar:a+1,bars:b-a+1});S.sections=out;sortSec()}
 let dupR=null;
-function shiftNotes(at,n){const T=at*beatsPB(),d=n*beatsPB();S.mel.notes=S.mel.notes.map(([p,s,l])=>[p,s>=T-1e-6?r4(s+d):s,l]);midShift(at,n,dupR);if((S.mel.recBeat||0)>=T-1e-6&&T>0)S.mel.recBeat=r4((S.mel.recBeat||0)+d)}
+function shiftNotes(at,n){const T=at*beatsPB(),d=n*beatsPB();S.mel.notes=S.mel.notes.map(([p,s,l])=>[p,s>=T-1e-6||!at?r4(s+d):s,l]);midShift(at,n,dupR);if((S.mel.recBeat||0)>=T-1e-6&&T>0)S.mel.recBeat=r4((S.mel.recBeat||0)+d)}
 function insertBars(at,arr,own){
   S.chords.splice(at,0,...arr);
   for(const s of S.sections){const x=s.bar-1;if(x>=at)s.bar+=arr.length;else if(!own&&at<=x+s.bars)s.bars+=arr.length}
@@ -80,16 +80,17 @@ function playParts(pb,T,beats,spb,withMel=S.mel.on){
 /* 録音:曲の途中から始めても、合う位置から鳴らす */
 function playRec(pb,T,beats,spb,jump){
   if(!REC)return;if(jump)stopRec(T);
-  const rb=S.mel.recBeat||0,b0=Math.floor(rb/beats+1e-9),dt=(b0>=pb?barsTime(pb,b0):-barsTime(b0,pb))+(rb-b0*beats)*spbOf(b0)-REC.anchor;
+  const dt=beatSec(S.mel.recBeat||0)-beatSec(pb*beats)-REC.anchor;
   if(dt>=beats*spb-1e-6||(!jump&&dt<0)||-dt>=REC.buf.duration)return;
-  stopRec(T);const s=ctx.createBufferSource();s.buffer=REC.buf;s.connect(bus.rec);
+  stopRec(T);const s=ctx.createBufferSource();s.buffer=playBuf();s.connect(bus.rec);
   if(dt>=0)s.start(T+dt);else s.start(T,-dt);recSrc=s;
 }
 function barStart(){
   if(recM)return recBar();
   const n=stepsPerBar(),beats=n/4;let spb=spbOf(Math.min(pos,S.chords.length-1));
   if(countPending){countPending=false;const hh=[];for(let i=0;i<n;i++)hh.push(i%4===0?'x':'.');
-    cur={n,spb,beats,hits:{hh},pb:-1,t0:nextTime,count:true};return}
+    cur={n,spb,beats,hits:S.countIn?{hh}:{},pb:-1,t0:nextTime,count:true};
+    if(pos===0){playParts(-1,nextTime,beats,spb);if(S.mel.recOn&&preVoice()){playRec(-1,nextTime,beats,spb,true);lastPb=-1}}return} // 食って入る歌は、カウントの小節から鳴らす
   const N=S.chords.length;let a=0,b=N;if(loopR){a=loopR.a;b=loopR.b}
   if(pos<a||pos>=b)pos=a;
   const pb=pos;pos++;spb=spbOf(pb);
@@ -97,12 +98,15 @@ function barStart(){
   playParts(pb,nextTime,beats,spb);playMid(pb,nextTime,beats,spb);
   if(S.mel.recOn)playRec(pb,nextTime,beats,spb,pb!==lastPb+1);
   lastPb=pb;barNo++;
+  if(a===0&&pos>=b&&N>1){ // くり返しで頭に戻る前の小節に、食い込みの音を重ねる
+    if(S.mel.on)playParts(-1,nextTime,beats,spb);
+    if(S.mel.recOn&&preVoice()&&beatSec(S.mel.recBeat||0)-REC.anchor+REC.buf.duration<beatSec(pb*beats)+.3){playRec(-1,nextTime,beats,spb,true)}}
 }
 function tick(){
-  while(playing&&nextTime<ctx.currentTime+0.18){
+  while(playing&&nextTime<ctx.currentTime+(recM?.5:.18)){
     if(step===0)barStart();
     const t=cur.t0+swingPos(step,cur.n)*cur.spb;
-    for(const k in cur.hits){const c=cur.hits[k][step];if(c==='x'||c==='o')drum(k,t,c==='x'?2:1,cur.count?2.2:1)}
+    for(const k in cur.hits){const c=cur.hits[k][step];if((c==='x'||c==='o')&&t>ctx.currentTime-.03)drum(k,t,c==='x'?2:1,cur.count?2.2:1)} // 処理が遅れたとき、過ぎた音をまとめて連打しない
     vq.push({t,pb:cur.pb,step,spb:cur.spb});step++;
     if(step>=cur.n){step=0;nextTime=cur.t0+cur.beats*cur.spb}else nextTime=cur.t0+(step/4)*cur.spb;
   }
@@ -121,7 +125,7 @@ function start(from){
   if(MID&&!SF){unlock();if(waitSf)return;waitSf=true;toast('音を準備しています…');ensureSf().then(()=>{waitSf=false;$('toast').hidden=true;start(from)},()=>{waitSf=false;toast('このブラウザでは持ち込み MIDI の音を鳴らせません。Chrome か Edge の新しい版で開いてください。')});return}
   unlock();if(!ctx){toast('このブラウザでは音が出せません。');return}
   if(playing)stop();stopSolo();
-  playing=true;step=0;countPending=S.countIn||!!recM;pos=from??(loopR?loopR.a:0);barNo=pos;lastPb=-9;prevVoice=null;ohhSrc=null;nextTime=ctx.currentTime+0.1;
+  playing=true;step=0;pos=from??(loopR?loopR.a:0);countPending=S.countIn||!!recM||(pos===0&&hasPre());barNo=pos;lastPb=-9;prevVoice=null;ohhSrc=null;if(REC&&!recM)playBuf();nextTime=ctx.currentTime+(recM?.35:.1);
   timer=setInterval(tick,25);tick();$('play').textContent='■';$('play').classList.add('on');$('play').setAttribute('aria-label','停止');
 }
 function stop(){
@@ -135,7 +139,7 @@ function stopSolo(){if(soloSrc){try{soloSrc.stop()}catch(e){}soloSrc=null}$('mOr
 function frame(){
   if(playing){let e=null;while(vq.length&&vq[0].t<=ctx.currentTime)e=vq.shift();
     if(e){const bt=Math.floor(e.step/4)+1;$('posV').textContent=e.pb<0?'· '+bt+' ·':(e.pb+1)+' : '+bt;$('posL').textContent=e.pb<0?'カウント':'小節:拍';markNow(e.pb,e.pb<0?-1:e.step);
-      if(e.pb>=0){const x=(e.pb*beatsPB()+e.step/4)*PXB,w=$('melWrap');$('ph').hidden=false;$('ph').style.left=x+'px';if(!drag&&(x<w.scrollLeft||x>w.scrollLeft+w.clientWidth-40))w.scrollLeft=Math.max(0,x-20)}}}
+      if(e.pb>=0||preB()){const x=X(e.pb*beatsPB()+e.step/4),w=$('melWrap');$('ph').hidden=false;$('ph').style.left=x+'px';if(!drag&&(x<w.scrollLeft||x>w.scrollLeft+w.clientWidth-40))w.scrollLeft=Math.max(0,x-20)}}}
   requestAnimationFrame(frame);
 }
 let nowBar=-1,nowStep=-1;
@@ -295,7 +299,7 @@ const humSigs=new Set();try{humSigs.add(localStorage.getItem('mmkpc.sig')||'')}c
 function humNotes(rec,base){
   if(!rec.tr)rec.tr=humTrack(rec.buf);const b0=Math.max(0,Math.floor(base/beatsPB())),t2b=beatClock(b0),u=60/S.bpm;
   const raw=framesToNotes(rec.tr).map(r=>{const a=t2b(r.t-rec.anchor),b=t2b(r.t+r.d-rec.anchor);return {t:a*u,d:(b-a)*u,m:r.m}});
-  const ns=raw.length?placeNotes(raw,0).map(([p,s,l])=>[p,r4(s+base),l]).filter(n=>n[1]+n[2]>.05).map(([p,s,l])=>s<0?[p,0,r4(l+s)]:[p,s,l]):[];
+  const ns=raw.length?placeNotes(raw,0).map(([p,s,l])=>[p,r4(s+base),l]).filter(n=>n[1]+n[2]>minB()+.05).map(([p,s,l])=>s<minB()?[p,minB(),r4(l+s-minB())]:[p,s,l]):[];
   const g=JSON.stringify(ns);humSigs.add(g);try{localStorage.setItem('mmkpc.sig',g)}catch(e){}return ns}
 function reread(force){
   if(!REC||recM)return;if(!force&&S.mel.notes.length&&!humSigs.has(JSON.stringify(S.mel.notes)))return toast('音符を動かしたり直したりしたあとなので、そのままにしました。\n今の設定で読み直すときは「読み直す」を押してください。');
@@ -318,40 +322,44 @@ async function loadHum(f){
     if(!raw.length)return melStat('音の高さを読み取れませんでした。静かな所で、はっきり歌って録ってみてください。');
     rec.anchor=raw[0].t;const base=$('melAt').value==='sel'?sel.bar*beatsPB():0,notes=humNotes(rec,base);melOpen=true;
     change('鼻歌を音符に',()=>{REC=rec;S.mel.notes=notes;S.mel.on=true;S.mel.recOn=true;S.mel.recBeat=base});keepRec();lastPb=-9;
-    $('melWrap').scrollLeft=Math.max(0,base*PXB-20);
+    $('melWrap').scrollLeft=Math.max(0,X(base)-20);
     melStat('音符 '+notes.length+' 個にしました。');
   }catch(err){melStat('このファイルは読めませんでした。m4a・mp3・wav の録音を試してください。')}
 }
 const melEnd=()=>S.mel.notes.reduce((m,n)=>Math.max(m,n[1]+n[2]),0);
 $('fitBtn').onclick=()=>{const n=Math.min(MAXBARS,Math.ceil(melEnd()/beatsPB()-1e-6)),N=S.chords.length;if(n>N)change('小節を増やす',()=>insertBars(N,Array.from({length:n-N},(_,i)=>S.chords[i%N])))};
-$('mOrig').onclick=()=>{if(soloSrc)return stopSolo();if(!REC)return;unlock();stop();soloSrc=ctx.createBufferSource();soloSrc.buffer=REC.buf;soloSrc.connect(master);soloSrc.start();$('mOrig').textContent='■ 止める';soloSrc.onended=stopSolo};
-const shiftMel=(db,dp,label)=>{if(!S.mel.notes.length)return;if(db<0&&S.mel.notes[0][1]+db<0)return toast('これ以上、前へは動かせません。');
+$('mOrig').onclick=()=>{if(soloSrc)return stopSolo();if(!REC)return;unlock();stop();soloSrc=ctx.createBufferSource();soloSrc.buffer=playBuf();soloSrc.connect(master);soloSrc.start();$('mOrig').textContent='■ 止める';soloSrc.onended=stopSolo};
+const shiftMel=(db,dp,label)=>{if(!S.mel.notes.length&&!REC)return;if(db<0&&(S.mel.notes.length?S.mel.notes[0][1]:S.mel.recBeat||0)+db<minB()-1e-6)return toast('1 小節目の前へ動かせるのは、1 小節ぶんまでです。');
   change(label,()=>{S.mel.recBeat=r4((S.mel.recBeat||0)+db);S.mel.notes=S.mel.notes.map(([p,s,l])=>[Math.max(24,Math.min(108,p+dp)),r4(s+db),l])});lastPb=db?-9:lastPb};
 $('mLeft').onclick=()=>shiftMel(-.25,0,'メロディを前へ');$('mRight').onclick=()=>shiftMel(.25,0,'メロディを後ろへ');$('mBarL').onclick=()=>shiftMel(-1,0,'メロディを前へ');$('mBarR').onclick=()=>shiftMel(1,0,'メロディを後ろへ');
 $('mOctD').onclick=()=>shiftMel(0,-12,'オクターブ下げ');$('mOctU').onclick=()=>shiftMel(0,12,'オクターブ上げ');
 $('melClear').onclick=()=>{if(!S.mel.notes.length&&!REC)return;stopSolo();stopRec();change('メロディと録音を消す',()=>{S.mel.notes=[];S.mel.recBeat=0;REC=null;melSel=-1});keepRec();melStat('');recSay('');toast('メロディと録音を消しました。「戻す」で元に戻せます。')};
-const PXB=26,CH=186;let ML={lo:60,hi:79,rowH:10},melSel=-1,drag=null,melEditOn=false;
+const PXB=26,CH=186;
+/* 食い込みがあるとき(と編集中)は、1 小節目の前に 1 小節ぶんの場所を出す */
+const preB=()=>melEditOn||preNotes()||(REC&&REC.tr&&preVoice())?beatsPB():0,X=b=>(b+preB())*PXB,minB=()=>-beatsPB();
+let ML={lo:60,hi:79,rowH:10},melSel=-1,drag=null,melEditOn=false;
 function drawMel(){
   const cv=$('melCv'),beats=beatsPB(),nb=S.chords.length,ns=S.mel.notes,endB=Math.max(nb*beats,melEnd());
-  const W=Math.max($('melWrap').clientWidth-2,Math.ceil(endB*PXB)+(melEditOn?PXB*8:10)),dpr=Math.min(devicePixelRatio||1,32000/W);
+  const W=Math.max($('melWrap').clientWidth-2,Math.ceil(X(endB))+(melEditOn?PXB*8:10)),dpr=Math.min(devicePixelRatio||1,32000/W);
   cv.width=W*dpr;cv.height=CH*dpr;cv.style.width=W+'px';
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   let lo=60,hi=79;if(drag||(melEditOn&&ML.ed)){lo=ML.lo;hi=ML.hi;if(!drag)for(const [p] of ns){lo=Math.min(lo,p-2);hi=Math.max(hi,p+2)}}else if(ns.length){const pad=melEditOn?4:2;lo=Math.min(...ns.map(n=>n[0]))-pad;hi=Math.max(...ns.map(n=>n[0]))+pad;if(hi-lo<14){const c=(hi+lo)/2;lo=Math.floor(c-7);hi=Math.ceil(c+7)}}
   const rowH=(CH-16)/(hi-lo+1),y=p=>16+(hi-p)*rowH;ML={lo,hi,rowH,ed:melEditOn};const pcs=scalePcs();
   for(let p=lo;p<=hi;p++)if(!pcs.includes(((p%12)+12)%12)){g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,y(p),W,rowH)}
-  for(const s of S.sections){g.fillStyle=(secCol(s.name))+'55';g.fillRect((s.bar-1)*beats*PXB,0,s.bars*beats*PXB-2,14)}
+  for(const s of S.sections){g.fillStyle=(secCol(s.name))+'55';g.fillRect(X((s.bar-1)*beats),0,s.bars*beats*PXB-2,14)}
   g.font='11px system-ui';
-  for(let b=0;b<=endB;b++){const x=b*PXB,bar=b%beats===0;g.fillStyle=bar?'#3d4c62':'#232c38';g.fillRect(x,bar?0:15,1,CH);if(bar&&b/beats<nb){g.fillStyle='#c3ccd8';g.fillText((b/beats+1)+'  '+S.chords[b/beats].split(' ').filter((c,i,l)=>c!==l[i-1]).join(' '),x+4,11,beats*PXB-8)}}
-  if(nb*beats<endB){g.fillStyle='rgba(255,122,122,.12)';g.fillRect(nb*beats*PXB,0,W,CH)}
+  if(preB()){g.fillStyle='rgba(140,170,220,.10)';g.fillRect(0,0,X(0),CH);g.fillStyle='#9aa6b6';g.fillText('1 小節目の前',4,11)}
+  for(let b=-preB();b<=endB;b++){const x=X(b),bar=b%beats===0;g.fillStyle=bar?'#3d4c62':'#232c38';g.fillRect(x,bar?0:15,1,CH);if(bar&&b>=0&&b/beats<nb){g.fillStyle='#c3ccd8';g.fillText((b/beats+1)+'  '+S.chords[b/beats].split(' ').filter((c,i,l)=>c!==l[i-1]).join(' '),x+4,11,beats*PXB-8)}}
+  if(nb*beats<endB){g.fillStyle='rgba(255,122,122,.12)';g.fillRect(X(nb*beats),0,W,CH)}
   if(melEditOn){g.fillStyle='#7888a0';for(let p=lo;p<=hi;p++)if(((p%12)+12)%12===0)g.fillText('C'+(Math.floor(p/12)-1),2,y(p)+rowH-1)}
-  ns.forEach(([p,st,l],i)=>{const on=i===melSel;g.fillStyle=on?'#5fd0a0':st<nb*beats?'#ffb454':'#7a5a30';g.fillRect(st*PXB+1,y(p)+1,Math.max(3,l*PXB-2),Math.max(3,rowH-2))});
+  ns.forEach(([p,st,l],i)=>{const on=i===melSel;g.fillStyle=on?'#5fd0a0':st<nb*beats?'#ffb454':'#7a5a30';g.fillRect(X(st)+1,y(p)+1,Math.max(3,l*PXB-2),Math.max(3,rowH-2))});
   if(!ns.length){g.fillStyle='#9aa6b6';g.fillText(melEditOn?'空いた所をクリックすると音符が増えます':'鼻歌の録音を落とすと、ここに音符が並びます',14,102)}
   $('melInfo').textContent=(ns.length?'音符 '+ns.length+' 個':'まだありません')+(REC?'・録音あり('+REC.name+')':'');
   $('melOn').checked=S.mel.on;$('melSnd').value=S.mel.snd;$('recOn').checked=!!REC&&S.mel.recOn;$('recOn').disabled=$('mOrig').disabled=$('recSave').disabled=$('humRe').disabled=!REC;$('latBox').hidden=!REC;$('latV').textContent=REC&&REC.adj?(REC.adj>0?'+':'')+REC.adj:'0';
   $('melDel').disabled=melSel<0;$('fitBtn').hidden=!(melEnd()>nb*beats+1e-6&&nb<MAXBARS);
 }
 const cvPos=e=>{const r=$('melCv').getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
-function hitNote(x,y){const ns=S.mel.notes;for(let i=ns.length-1;i>=0;i--){const [p,st,l]=ns[i],x0=st*PXB,x1=(st+l)*PXB,y0=16+(ML.hi-p)*ML.rowH;if(x>=x0&&x<=x1+2&&y>=y0-2&&y<=y0+ML.rowH+2)return {i,edge:x>x1-Math.min(8,(x1-x0)*.4)}}return null}
+function hitNote(x,y){const ns=S.mel.notes;for(let i=ns.length-1;i>=0;i--){const [p,st,l]=ns[i],x0=X(st),x1=X(st+l),y0=16+(ML.hi-p)*ML.rowH;if(x>=x0&&x<=x1+2&&y>=y0-2&&y<=y0+ML.rowH+2)return {i,edge:x>x1-Math.min(8,(x1-x0)*.4)}}return null}
 const gridB=()=>+$('melGrid').value===.3333?1/3:+$('melGrid').value,qz=v=>Math.round(v/gridB())*gridB(),lim=p=>Math.max(24,Math.min(108,p));
 const blip=p=>{if(ctx&&ctx.state==='running'&&!playing)keyNote(p,ctx.currentTime+.005,.25,90,S.mel.snd,bus.mel)};
 $('melEdit').onclick=()=>{melEditOn=!melEditOn;$('melEdit').setAttribute('aria-pressed',melEditOn);$('melCv').classList.toggle('edit',melEditOn);$('melEditHint').hidden=!melEditOn;melSel=-1;drawMel()};
@@ -359,10 +367,10 @@ $('melDel').onclick=()=>{if(melSel>=0)change('音を消す',()=>{S.mel.notes.spl
 $('melCv').addEventListener('pointerdown',e=>{
   if(!melEditOn||e.button)return;unlock();e.preventDefault();if(document.activeElement)document.activeElement.blur();const {x,y}=cvPos(e),h=hitNote(x,y);
   if(h){melSel=h.i;const n=S.mel.notes[h.i];snap(h.edge?'音の長さ':'音を動かす');drag={n,mode:h.edge?'len':'move',x0:x,y0:y,orig:[...n],moved:false};blip(n[0])}
-  else{const n=[lim(Math.floor(ML.hi-(y-16)/ML.rowH)+1),r4(Math.max(0,Math.floor(x/PXB/gridB())*gridB())),Math.max(r4(gridB()),.5)];snap('音を足す');S.mel.notes.push(n);S.mel.notes.sort((a,b)=>a[1]-b[1]);melSel=S.mel.notes.indexOf(n);drag={n,mode:'move',x0:x,y0:y,orig:[...n],moved:true};blip(n[0])}
+  else{const n=[lim(Math.floor(ML.hi-(y-16)/ML.rowH)+1),r4(Math.max(minB(),Math.floor((x/PXB-preB())/gridB()+1e-6)*gridB())),Math.max(r4(gridB()),.5)];snap('音を足す');S.mel.notes.push(n);S.mel.notes.sort((a,b)=>a[1]-b[1]);melSel=S.mel.notes.indexOf(n);drag={n,mode:'move',x0:x,y0:y,orig:[...n],moved:true};blip(n[0])}
   $('melCv').setPointerCapture(e.pointerId);drawMel()});
 $('melCv').addEventListener('pointermove',e=>{if(!drag)return;const {x,y}=cvPos(e),n=drag.n,o=drag.orig;if(Math.abs(x-drag.x0)+Math.abs(y-drag.y0)>3)drag.moved=true;if(!drag.moved)return;
-  if(drag.mode==='len')n[2]=r4(Math.max(gridB(),qz(o[2]+(x-drag.x0)/PXB)));else{const p=lim(o[0]-Math.round((y-drag.y0)/ML.rowH));if(p!==n[0]){n[0]=p;blip(p)}if(Math.abs(x-drag.x0)>3)n[1]=r4(Math.max(0,qz(o[1]+(x-drag.x0)/PXB)))}drawMel()});
+  if(drag.mode==='len')n[2]=r4(Math.max(gridB(),qz(o[2]+(x-drag.x0)/PXB)));else{const p=lim(o[0]-Math.round((y-drag.y0)/ML.rowH));if(p!==n[0]){n[0]=p;blip(p)}if(Math.abs(x-drag.x0)>3)n[1]=r4(Math.max(minB(),qz(o[1]+(x-drag.x0)/PXB)))}drawMel()});
 function endDrag(){if(!drag)return;const d=drag;drag=null;if(!d.moved)hist.pop();S.mel.notes.sort((a,b)=>a[1]-b[1]);melSel=S.mel.notes.indexOf(d.n);save();render()}
 $('melCv').addEventListener('pointerup',endDrag);$('melCv').addEventListener('pointercancel',endDrag);
 $('melCv').addEventListener('dblclick',e=>{if(!melEditOn)return;const {x,y}=cvPos(e),h=hitNote(x,y);if(h){melSel=h.i;$('melDel').click()}});
@@ -401,7 +409,7 @@ function checkSong(j){
   s.bass={on:flag(b.on,false),rhy:one(b.rhy,RHY,'bass.rhy','whole')};
   s.mel={on:flag(m.on,true),snd:one(m.snd,MSND,'mel.snd','lead'),notes:[],recOn:flag(m.recOn,true),recBeat:num(m.recBeat,-800,800,'mel.recBeat',0)};
   if(m.notes!=null){if(!Array.isArray(m.notes)||m.notes.length>5000)errs.push('mel.notes は [音の高さ, 始まり, 長さ] の配列にしてください。');
-    else m.notes.forEach((n,i)=>{let p;try{p=parsePitch(n[0])}catch(e){p=NaN}if(!Array.isArray(n)||!(p>=24&&p<=108)||!(+n[1]>=0&&+n[1]<=800)||!(+n[2]>0&&+n[2]<=800)){if(errs.length<30)errs.push('mel.notes の '+(i+1)+' 番目 '+(JSON.stringify(n)||'').slice(0,40)+' が正しくありません(高さは 24〜108、始まりは 0 以上、長さは 0 より大きく)。')}else s.mel.notes.push([p,r4(+n[1]),r4(+n[2])])});s.mel.notes.sort((x,y)=>x[1]-y[1])}
+    else m.notes.forEach((n,i)=>{let p;try{p=parsePitch(n[0])}catch(e){p=NaN}if(!Array.isArray(n)||!(p>=24&&p<=108)||!(+n[1]>=-4&&+n[1]<=800)||!(+n[2]>0&&+n[2]<=800)){if(errs.length<30)errs.push('mel.notes の '+(i+1)+' 番目 '+(JSON.stringify(n)||'').slice(0,40)+' が正しくありません(高さは 24〜108、始まりは -4 以上、長さは 0 より大きく)。')}else s.mel.notes.push([p,r4(+n[1]),r4(+n[2])])});s.mel.notes.sort((x,y)=>x[1]-y[1])}
   for(const q in s.vol)s.vol[q]=Math.round(num(v[q],0,100,'vol.'+q,s.vol[q]));
   if(o.sections!=null){if(!Array.isArray(o.sections))errs.push('sections は配列にしてください。');else{const N=s.chords.length;
     const l=o.sections.map((q,i)=>{const r={name:String(q&&q.name||'').trim().slice(0,20),bar:+(q&&q.bar),bars:+(q&&q.bars)};
@@ -444,13 +452,14 @@ function toMidi(a,b,reps){
   const dr=[meta(0,3,'Drums')],ky=[meta(0,3,'Keyboard'),{t:0,o:0,b:[0xC0|cK,GM[S.keys.snd]]}],bs=[meta(0,3,'Bass'),{t:0,o:0,b:[0xC0|cB,33]}],ml=[meta(0,3,'Melody'),{t:0,o:0,b:[0xC0|cM,{lead:81,flute:73,piano:0,epiano:4,organ:16}[S.mel.snd]]}];
   const mt=MID?MID.parts.map(p=>{const t=[meta(0,3,p.name),{t:0,o:0,b:[0xC0|p.ch,p.prog]},{t:0,o:0,b:[0xB0|p.ch,7,Math.round(p.vol*1.25)]}];t.prog=p.prog;return t}):[];
   const note=(tr,c,t,d,m,v)=>tr.push({t:Math.round(t),o:2,b:[0x90|c,m,v]},{t:Math.round(t+d),o:0,b:[0x80|c,m,0]});let pv=null;
-  for(let r=0;r<total;r++){const pb=a+r%len,T=r*beats*PPQ;
+  const pre=a===0&&S.mel.on&&preNotes()?1:0;if(MID&&MID.tm&&pre)t0[1].b=[0xFF,0x51,3,...(u=>[(u>>16)&255,(u>>8)&255,u&255])(Math.round(60e6/S.bpm*MID.tm[0]))];
+  for(let r=-pre;r<total;r++){const pb=r<0?-1:a+r%len,T=(r+pre)*beats*PPQ;
     const s=S.sections.find(q=>q.bar-1===pb);if(s)t0.push(meta(T,6,s.name));
-    if(MID&&MID.tm){const u=Math.round(60e6/S.bpm*(MID.tm[pb]||1));t0.push({t:T,o:0,b:[0xFF,0x51,3,(u>>16)&255,(u>>8)&255,u&255]})}
+    if(MID&&MID.tm&&pb>=0){const u=Math.round(60e6/S.bpm*(MID.tm[pb]||1));t0.push({t:T,o:0,b:[0xFF,0x51,3,(u>>16)&255,(u>>8)&255,u&255]})}
     {const q=(S.chords[pb]||'').split(' ').filter(Boolean);q.forEach((c,i)=>{if(!i||c!==q[i-1])t0.push(meta(T+Math.round(i*beats/q.length*PPQ),1,c))})}
     if(MID)MID.parts.forEach((p,i)=>{if(!partGain(i))return;const k=mt[i];for(const n of midBar(p,pb)){const t=Math.round(T+(n[1]-pb*beats)*PPQ),g=n[4]??p.prog;if(g!==k.prog){k.push({t,o:1,b:[0xC0|p.ch,g]});k.prog=g}note(k,p.ch,t,Math.max(1,n[2]*PPQ),n[0],n[3])}
       for(const [q,v] of p.bend)if(q>=pb*beats&&q<(pb+1)*beats){const w=Math.max(0,Math.min(16383,8192+Math.round(v/200*8192)));k.push({t:Math.round(T+(q-pb*beats)*PPQ),o:1,b:[0xE0|p.ch,w&127,w>>7]})}});
-    if(S.drums.on){const h=barHits(a+r,S.chords.length);for(const k in h)h[k].forEach((c,i)=>{if(c!=='.')note(dr,9,T+swingPos(i,n)*PPQ,60,DRUMS[k].m,c==='x'?110:70)})}
+    if(S.drums.on&&pb>=0){const h=barHits(a+r,S.chords.length);for(const k in h)h[k].forEach((c,i)=>{if(c!=='.')note(dr,9,T+swingPos(i,n)*PPQ,60,DRUMS[k].m,c==='x'?110:70)})}
     const parts=(S.chords[pb]||'').split(' ').filter(Boolean),seg=beats/Math.max(1,parts.length),dv=q=>({whole:seg,half:Math.min(2,seg),quarter:Math.min(1,seg),'8th':.5}[q]);
     parts.forEach((sym,i)=>{const ch=parseChord(sym);if(!ch)return;const st=T+i*seg*PPQ;
       if(S.keys.on){const v=voice(ch,pv);pv=v;const div=dv(S.keys.rhy);for(let q=0;q<seg-1e-6;q+=div)v.forEach(m=>note(ky,cK,st+q*PPQ,div*PPQ*(S.keys.rhy==='whole'?.98:.85),m,q===0?88:72))}
@@ -554,18 +563,20 @@ function readMidi(u){
 
 /* ========= MP3 / WAV ========= */
 /* 長い曲でも速く作れるよう、4 小節ずつ音にして足し合わせ、最後に録音の声と全体の仕上げを通す */
-const useCtx=(oc,fn)=>{ // 音を出す関数の行き先を、いったん書き出し用に切り替える(途中で待たないので再生とは混ざらない)
+let liveCtx=null;
+const useCtx=(oc,fn)=>{liveCtx=ctx; // 音を出す関数の行き先を、いったん書き出し用に切り替える(途中で待たないので再生とは混ざらない)
   const keep={ctx,master,bus,sess,comp,recSrc,ohhSrc,mbus,exclu};
   try{off=true;ctx=oc;master=oc.createGain();recSrc=ohhSrc=null;newSession();fn()}finally{off=false;({ctx,master,bus,sess,comp,recSrc,ohhSrc,mbus,exclu}=keep)}};
 async function renderSongAudio(a,b,reps,withVoice,withMel,prog=()=>{},list=null){
   initAudio();for(let i=0;i<100&&smpState==='loading';i++)await new Promise(r=>setTimeout(r,50));
-  if(MID)await ensureSf();stop();stopSolo();
-  const sr=44100,n=stepsPerBar(),beats=n/4,len=b-a,total=list?list.length:len*reps,pbOf=r=>list?list[r]:a+r%len,at=[0];for(let r=0;r<total;r++)at.push(at[r]+beats*spbOf(pbOf(r)));const dur=at[total],N=Math.ceil((dur+2.2)*sr),dry=new Float32Array(N),K=4;let pv=null;
+  if(MID)await ensureSf();stop();stopSolo();if(withVoice&&REC)playBuf();
+  const pre=a===0&&((withMel&&preNotes())||(withVoice&&preVoice()))?1:0,body=list||Array.from({length:(b-a)*reps},(_,r)=>a+r%(b-a)),seq=pre?[-1,...body]:body; // 食って入る歌は、前に 1 小節足す
+  const sr=44100,n=stepsPerBar(),beats=n/4,total=seq.length,pbOf=r=>seq[r],at=[0];for(let r=0;r<total;r++)at.push(at[r]+beats*spbOf(pbOf(r)));const dur=at[total],N=Math.ceil((dur+2.2)*sr),dry=new Float32Array(N),K=4;let pv=null;
   for(let r0=0;r0<total;r0+=K){
     const cnt=Math.min(K,total-r0),longest=Math.max(withMel?S.mel.notes.reduce((m,q)=>Math.max(m,q[2]),0):0,MID?MID.parts.reduce((m,p,j)=>partGain(j)?p.notes.reduce((x,q)=>Math.max(x,q[2]),m):m,0):0)*60/S.bpm*1.2,L=Math.ceil((at[r0+cnt]-at[r0]+Math.max(3,Math.min(60,longest)+1.5))*sr),oc=new OfflineAudioContext(1,L,sr);
     useCtx(oc,()=>{master.connect(oc.destination);const live=prevVoice;prevVoice=pv;
-      for(let q=0;q<cnt;q++){const r=r0+q,T=at[r]-at[r0],pb=pbOf(r),spb=spbOf(pb);playParts(pb,T,beats,spb,withMel);playMid(pb,T,beats,spb,false);
-        if(S.drums.on){const h=barHits(a+r,S.chords.length);for(let i=0;i<n;i++)for(const k in h){const c=h[k][i];if(c!=='.')drum(k,T+swingPos(i,n)*spb,c==='x'?2:1)}}}
+      for(let q=0;q<cnt;q++){const r=r0+q,T=at[r]-at[r0],pb=pbOf(r),spb=spbOf(pb);playParts(pb,T,beats,spb,withMel);playMid(pb,T,beats,spb,false);if(pre&&withMel&&!list&&seq[r+1]===0&&pb>0)playParts(-1,T,beats,spb,true);
+        if(S.drums.on&&pb>=0){const h=barHits(a+r-pre,S.chords.length);for(let i=0;i<n;i++)for(const k in h){const c=h[k][i];if(c!=='.')drum(k,T+swingPos(i,n)*spb,c==='x'?2:1)}}}
       pv=prevVoice;prevVoice=live});
     const x=(await oc.startRendering()).getChannelData(0),o=Math.round(at[r0]*sr);for(let i=0;i<L&&o+i<N;i++)dry[o+i]+=x[i];prog((r0+cnt)/total);
   }
@@ -632,7 +643,7 @@ addEventListener('keydown',e=>{
   if(e.key===' '){e.preventDefault();if(!e.repeat)$('play').click();return}
   const ar=e.key.startsWith('Arrow');
   if(melEditOn&&melSel>=0&&S.mel.notes[melSel]&&(ar||e.key==='Delete'||e.key==='Backspace')&&!e.target.closest('.bar')){e.preventDefault();if(!ar)return $('melDel').click();
-    const n=S.mel.notes[melSel],v=/Up|Down/.test(e.key),d=/Up|Right/.test(e.key)?1:-1;change(v?'音の高さ':'音の位置',()=>{if(v)n[0]=lim(n[0]+d);else n[1]=r4(Math.max(0,n[1]+d*gridB()));S.mel.notes.sort((a,b)=>a[1]-b[1]);melSel=S.mel.notes.indexOf(n)});if(v)blip(S.mel.notes[melSel][0]);return}
+    const n=S.mel.notes[melSel],v=/Up|Down/.test(e.key),d=/Up|Right/.test(e.key)?1:-1;change(v?'音の高さ':'音の位置',()=>{if(v)n[0]=lim(n[0]+d);else n[1]=r4(Math.max(minB(),n[1]+d*gridB()));S.mel.notes.sort((a,b)=>a[1]-b[1]);melSel=S.mel.notes.indexOf(n)});if(v)blip(S.mel.notes[melSel][0]);return}
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const d=e.key==='ArrowRight'?1:-1;if(e.shiftKey)sel.end=Math.max(sel.bar,Math.min(S.chords.length-1,sel.end+d));else{const i=Math.max(0,Math.min(S.chords.length-1,(d>0?sel.end:sel.bar)+d));pick(i,hOf(i))}render();focusBar()}
 });
 addEventListener('keyup',e=>{if(e.key===' '&&e.target.closest('button'))e.preventDefault()});
