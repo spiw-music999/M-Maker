@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M-Maker デスクトップ版</title>
+<style>
+:root{color-scheme:dark;--bg:#0e131a;--p1:#151b24;--p2:#1b232e;--ln:#26303d;--ln2:#354255;--ink:#e5e9ef;--mut:#9aa6b6;--amb:#ffb454;--grn:#5fd0a0;--red:#ff7a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,.btn{background:var(--p2);border:1px solid var(--ln2);border-radius:8px;min-height:34px;padding:0 11px;cursor:pointer}
+button:hover:not(:disabled),select:hover,.btn:hover{border-color:#5a6c86}
+input[type=text],input[type=number],textarea{background:var(--p2);border:1px solid var(--ln2);border-radius:8px;min-height:34px;padding:0 10px}
+:is(button,select,input,textarea,.bar):focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+button[aria-pressed=true]{background:var(--amb);color:#1a1206;border-color:var(--amb);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button.main,.btn.main{background:var(--amb);color:#1a1206;border-color:var(--amb);font-weight:700}
+[hidden]{display:none!important}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--amb)}
+.app{min-height:100vh;display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -14px;padding:9px 14px;border-bottom:1px solid var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.logo{font-weight:800;font-size:17px}.logo b{color:var(--amb)}
+#title{width:190px}
+#play{width:44px;height:44px;border-radius:50%;font-size:19px;padding:0;background:var(--amb);color:#1a1206;border:0}
+#play.on{background:var(--grn)}
+.box{display:flex;align-items:center;gap:4px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:4px 6px;font-size:12px;color:var(--mut)}
+.box button{width:32px;padding:0;font-size:17px;color:var(--ink)}
+#bpm{width:58px;text-align:center;font-size:17px;font-weight:700;padding:0;color:var(--ink);-moz-appearance:textfield;appearance:textfield}
+#bpm::-webkit-inner-spin-button{appearance:none}
+.pos{min-width:84px;justify-content:center;min-height:44px}
+.pos b{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.sp{flex:1}
+section.card{background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+.card h2{font-size:14px;margin:0;display:inline}
+.info{font-size:12px;color:var(--mut)}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tog{display:inline-flex;align-items:center;gap:5px;min-height:32px;cursor:pointer;white-space:nowrap}
+.tog input{width:17px;height:17px;margin:0}
+.hint{font-size:12px;color:var(--mut);margin:4px 0 0}
+#songSec{flex:1 1 auto;display:flex;flex-direction:column}
+#prog{display:flex;flex-wrap:wrap;gap:8px 0;margin-top:8px;align-content:flex-start;overflow-y:auto;max-height:max(170px,calc(100vh - 700px));min-height:104px;position:relative;user-select:none;padding:2px}
+.blk{flex:0 0 auto;padding-right:8px}
+.bh{display:flex;gap:4px;align-items:center;height:28px;margin-bottom:4px;border-radius:6px;padding:0 4px 0 0;overflow:hidden;background:color-mix(in srgb,var(--c) 26%,var(--p1));border-left:4px solid var(--c)}
+.bh.no{background:none;border-left:0;color:var(--mut);font-size:12px}
+.bh select{background:none;border:0;min-height:26px;padding:0 2px 0 6px;font-weight:600;flex:0 1 auto;max-width:150px}
+.bh select option{background:var(--p2)}
+.bh .info{flex:1;white-space:nowrap;overflow:hidden}
+.bh button{min-height:22px;padding:0 7px;font-size:11px;flex:none;background:#0004}
+.bh button[aria-pressed=true]{background:var(--amb)}
+.bg{display:grid;gap:4px}
+.bar{background:var(--p2);border:1px solid var(--ln);border-radius:7px;height:46px;padding:2px 6px;cursor:pointer;display:flex;flex-direction:column;line-height:1.25;overflow:hidden;position:relative}
+.bar small{color:var(--mut);font-size:10px}
+.bar b{font-size:16px;white-space:nowrap}
+.bar .hv{display:flex;gap:2px;font-weight:700;font-size:13px}
+.bar .hv span{flex:1;border-radius:4px;padding:1px 2px;white-space:nowrap;overflow:hidden}
+.bar.rng{background:#33291a;border-color:#8a6a35}
+.bar .hs{background:var(--amb);color:#1a1206}
+.bar.now{border-color:var(--grn);box-shadow:inset 0 0 0 1px var(--grn)}
+.bar.out{opacity:.45}
+.addbar{height:46px;border-style:dashed;background:none;color:var(--mut);align-self:flex-end}
+#melGridBox{display:grid;grid-template-columns:270px minmax(0,1fr);gap:12px;margin-top:8px}
+#dropZone{border:2px dashed var(--ln2);border-radius:10px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;padding:4px 10px;font-size:13px;height:188px;overflow:hidden}
+#zoneIdle,#zoneRec{display:flex;flex-direction:column;gap:5px;align-items:center;width:100%}.zs{display:flex;gap:5px;width:100%;justify-content:center}.zs select{flex:0 1 130px;padding:0 6px;font-size:12px}
+.recb{background:#e5484d;border-color:#e5484d;color:#fff;font-weight:700;min-width:120px;font-size:15px}
+.lnk{color:var(--amb);text-decoration:underline;cursor:pointer}#recMsg.err{color:var(--red);margin:0}
+#recState{font-size:17px}.recing #dropZone{border-color:#e5484d;border-style:solid}
+.lvb{width:100%;height:8px;border-radius:4px;background:var(--p2);overflow:hidden}#recLv{height:100%;width:0;background:var(--grn)}#recLv.hot{background:var(--red)}
+[inert]{opacity:.45}#latBox button{min-height:28px;padding:0 7px;font-size:12px}#latV{min-width:26px;text-align:center}
+#melWrap{overflow-x:auto;background:var(--p2);border:1px solid var(--ln);border-radius:8px;position:relative}
+#melCv{display:block;height:186px}
+#melCv.edit{touch-action:none;cursor:pointer}
+#ph{position:absolute;top:0;width:2px;height:186px;background:var(--grn);pointer-events:none;left:0}
+#dropOv{position:fixed;inset:0;z-index:50;background:rgba(14,19,26,.9);border:3px dashed var(--amb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:700;color:var(--amb);pointer-events:none}
+.closed #melTools>button:not(#melTog),.closed #melGridBox,.closed #melOpts,.closed #melOpts2,.closed #melEditHint{display:none}
+.melClosed #songSec{flex:0 1 auto}.melClosed #prog{max-height:max(170px,calc(100vh - 480px))}
+#melOpts2 input{width:130px}
+.secT{background:none;border-color:transparent;font-weight:700;padding:0 8px 0 0}.arr{display:inline-block;width:16px;font-size:11px;color:var(--amb)}
+#midList{position:relative;margin-top:6px}
+.mrow{display:grid;grid-template-columns:120px 34px 42px 170px 80px 46px minmax(0,1fr);gap:6px;align-items:center;border-top:1px solid var(--ln);padding:2px 0}
+.mrow .mn{border-left:4px solid var(--c);padding-left:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.mrow button,.mrow select{min-height:26px;padding:0 6px;font-size:12px}.mrow input{width:100%}
+.mrow canvas{width:100%;height:30px;background:var(--p2);border-radius:4px;cursor:pointer}
+.mrow.off canvas,.mrow.off .mn{opacity:.35}
+#mph{position:absolute;top:0;bottom:0;width:2px;background:var(--grn);pointer-events:none}
+@media(max-width:900px){.mrow{grid-template-columns:90px 34px 42px 120px 60px 46px minmax(0,1fr)}}
+.bar .hv.q{font-size:11px}.bar .hv.q span{flex:0 1 auto;padding:1px}
+#low{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) minmax(230px,.6fr);gap:10px;align-items:start}
+@media(max-width:1120px){#low{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:760px){#low,#melGridBox{grid-template-columns:minmax(0,1fr)}}
+.pal{display:grid;gap:7px;margin-top:8px}
+.pal h3{font-size:12px;color:var(--mut);font-weight:400;margin:0 0 3px}
+.chs{display:flex;flex-wrap:wrap;gap:5px}
+.chs button{min-width:46px;font-size:15px}
+#dia button{line-height:1.15;padding:4px 10px}
+.chs small{display:block;font-size:10px;color:var(--mut);line-height:1}
+#roots{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+#roots button{min-width:0;padding:0;font-size:14px}
+#quals button{font-size:13px;padding:0 9px;min-width:0}
+.chs button.on{border-color:var(--amb);color:var(--amb)}
+#styles button{font-size:13px;min-width:0}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.grid{display:grid;gap:3px;grid-template-columns:74px repeat(var(--n),minmax(0,1fr))}
+.grid .lab{font-size:12px;color:var(--mut);display:flex;align-items:center}
+.cell{border:0;border-radius:3px;min-height:23px;padding:0}
+.cell.beat{background:#273343}.cell.v1{background:#8a6a3c}.cell.v2{background:var(--amb)}
+.cell.ph{outline:2px solid var(--grn);outline-offset:-2px}
+.swing{display:flex;gap:8px;align-items:center;flex:1 1 160px}.swing input{flex:1}
+.swing output{min-width:38px;text-align:right}
+.mix{display:grid;grid-template-columns:auto minmax(0,1fr) 28px;gap:7px 8px;align-items:center;margin-top:8px}
+.mix output{text-align:right;color:var(--mut)}
+dialog{background:var(--p1);color:var(--ink);border:1px solid var(--ln2);border-radius:14px;padding:18px 20px;width:min(560px,92vw);max-height:88vh;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 10px;font-size:18px}
+dialog h3{font-size:14px;margin:14px 0 6px}
+dialog p,dialog li{margin:4px 0}
+dialog ol,dialog ul{padding-left:22px;margin:6px 0}
+dialog .row.end{justify-content:flex-end;margin-top:16px}
+dialog textarea{width:100%;min-height:130px;padding:8px;font:12px/1.45 ui-monospace,Consolas,monospace}
+.err{color:var(--red);white-space:pre-wrap;margin-top:6px}
+.fmt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fmt label{border:1px solid var(--ln2);border-radius:10px;padding:8px 10px;cursor:pointer}
+.fmt label:has(:checked){border-color:var(--amb);background:#2a2318}
+.fmt small{display:block;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#243041;border:1px solid var(--ln2);border-radius:10px;padding:9px 16px;z-index:60;max-width:80vw;box-shadow:0 8px 24px #0008;white-space:pre-wrap}
+progress{width:100%;accent-color:var(--amb)}
+#guide{border:1px solid #5a4826;background:#231d13;border-radius:12px;padding:8px 12px;margin-top:10px}
+#guide ol{display:flex;flex-wrap:wrap;gap:4px 26px;margin:0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">M<b>-</b>Maker</div>
+  <input type="text" id="title" maxlength="60" placeholder="曲名を入れる" aria-label="曲名">
+  <button id="play" aria-label="再生" title="再生 / 停止(スペースキー)">▶</button>
+  <div class="box pos"><b id="posV">1 : 1</b><span id="posL">小節:拍</span></div>
+  <div class="box"><button id="bpmDn" aria-label="遅くする">−</button><input type="number" id="bpm" min="40" max="240" aria-label="テンポ"><button id="bpmUp" aria-label="速くする">＋</button>速さ</div>
+  <button id="undo" title="Ctrl+Z">↶ 戻す</button><button id="redo" title="Ctrl+Y">↷ やり直す</button>
+  <div class="sp"></div>
+  <button id="newBtn">新しい曲</button>
+  <label class="btn" style="display:inline-flex;align-items:center" tabindex="0" id="openLab">開く<input type="file" id="openFile" accept=".json,.mmk,.txt,.mid,.midi" hidden></label>
+  <button id="saveBtn" title="曲データ(JSON)で保存 Ctrl+S">保存</button>
+  <button id="aiBtn">AI と作る</button>
+  <button id="expBtn" class="main">書き出す</button>
+  <button id="helpBtn" aria-label="使い方">？</button>
+</header>
+
+<div id="guide">
+  <div class="row"><b>はじめての方へ</b><span class="sp"></span><button id="guideX">閉じる</button></div>
+  <ol><li>▶ を押すと、ドラムとコードが流れます</li><li>上の小節をクリックし、下のコードを押すと入れ替わります</li><li>真ん中の「● 録音」を押して歌うと、メロディになります</li><li>「書き出す」で MP3 にして聴かせられます</li></ol>
+</div>
+
+<section class="card" id="songSec">
+  <div class="row"><h2>曲の流れ</h2><span class="info" id="selInfo"></span><span class="sp"></span>
+    <select id="secSel" aria-label="選んだ小節に区切りを付ける"></select>
+    <button id="playSel">▶ 選んだ所から</button>
+    <button id="loopSel" aria-pressed="false">選んだ所をくり返す</button>
+  </div>
+  <div id="prog"></div>
+</section>
+
+<section class="card" id="melSec">
+  <div class="row" id="melTools"><button class="secT" id="melTog" aria-expanded="true"><span class="arr" id="melArr" aria-hidden="true">▼</span> メロディ(鼻歌)</button><span class="info" id="melInfo"></span><span class="sp"></span>
+    <button id="melEdit" aria-pressed="false">音符を編集</button><button id="melDel" disabled>選んだ音を消す</button>
+    <button id="mLeft">← 前へ</button><button id="mRight">後ろへ →</button><button id="mBarL">−1 拍</button><button id="mBarR">＋1 拍</button>
+    <button id="mOctD">オクターブ↓</button><button id="mOctU">オクターブ↑</button><button id="mUndo" title="ひとつ前に戻す(Ctrl+Z)">↶ 戻す</button><button id="melClear" title="メロディと録音を全部消す">全部消す</button>
+  </div>
+  <div id="melGridBox">
+    <div id="dropZone">
+      <div id="zoneIdle"><button class="recb" id="recBtn">● 録音</button>
+        <label class="tog"><input type="checkbox" id="recBack" checked> 伴奏を聴きながら録る</label>
+        <div class="zs"><select id="melAt" aria-label="鼻歌を置く場所"><option value="0">曲の頭から</option><option value="sel">選んだ小節から</option></select>
+        <select id="micSel" aria-label="マイク" title="マイクを選ぶ" hidden></select></div>
+        <span class="info">録音ファイルを落とすか、<label class="lnk" tabindex="0" id="melLab">ファイルを選ぶ<input type="file" id="melFile" hidden accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.flac"></label></span></div>
+      <div id="zoneRec" hidden><b id="recState" aria-live="polite"></b><span class="info" id="recSub"></span><div class="lvb"><div id="recLv"></div></div>
+        <div class="row" style="justify-content:center"><button class="recb" id="recStop">■ 止める</button><button id="recCancel">やめる</button></div></div>
+      <span class="info" id="recMsg" aria-live="polite">イヤホンをつけて歌ってください</span></div>
+    <div id="melWrap"><canvas id="melCv"></canvas><div id="ph" hidden></div></div>
+  </div>
+  <p class="hint" id="melEditHint" hidden>音符をドラッグすると動きます。右端をドラッグすると長さが変わります。空いた所をクリックすると増え、ダブルクリックか Delete キーで消えます。</p>
+  <div class="row" id="melOpts" style="margin-top:6px">
+    <label class="tog"><input type="checkbox" id="melOn"> 音符を鳴らす</label>
+    <select id="melSnd" aria-label="メロディの音色"></select>
+    <label class="tog"><input type="checkbox" id="recOn"> 録音の声も鳴らす</label>
+    <button id="mOrig">録音だけ聴く</button><button id="recSave">録音を保存</button>
+    <span class="tog" id="latBox" hidden title="声だけを 0.01 秒ずつ動かします">声のずれ<button id="latE" aria-label="声を早くする">早く</button><output id="latV">0</output><button id="latL" aria-label="声を遅くする">遅く</button></span>
+    <select id="melGrid" aria-label="音符をそろえる細かさ"><option value="0.25">16 分でそろえる</option><option value="0.5">8 分でそろえる</option><option value="0.3333">3 連でそろえる</option></select>
+    <label class="tog"><input type="checkbox" id="melSnap" checked> キーの音に寄せる</label>
+  </div>
+  <div class="row" id="melOpts2" style="margin-top:6px">
+    <span class="info">読み取り</span>
+    <label class="tog" title="余計な音を拾うときは左へ、歌った音が抜けるときは右へ">感度 <span class="info">大きい声だけ</span><input type="range" id="humSens" min="0" max="100" step="5" aria-label="読み取りの感度"><span class="info">小さい声も</span></label>
+    <select id="humJoin" aria-label="短い音のまとめ方"><option value="0">短い音も残す</option><option value="1">短い音をまとめる</option><option value="2">短い音を強くまとめる</option></select>
+    <button id="humRe" title="手で直した音符は、読み直すと消えます">読み直す</button>
+    <button id="fitBtn" class="main" hidden>鼻歌の長さまで小節を増やす</button>
+    <span class="info" id="melStat"></span>
+  </div>
+</section>
+
+<section class="card" id="midSec" hidden>
+  <div class="row"><button class="secT" id="midTog" aria-expanded="false" aria-controls="midBody"><span class="arr" id="midArr" aria-hidden="true">▶</span> 持ち込み MIDI</button><span class="info" id="midInfo"></span><span class="sp"></span><button id="midAll">全部鳴らす</button><button id="midDel">MIDI を外す</button></div>
+  <div id="midBody" style="position:relative" hidden><div id="midList"></div><div id="mph" hidden></div></div>
+</section>
+
+<div id="low">
+<section class="card" id="chordSec">
+  <div class="row"><h2>コード</h2><span class="info">押すと、選んだ小節に入って次へ進みます</span></div>
+  <div class="pal">
+    <div class="row"><select id="keySel" aria-label="キー"></select><button id="trDn">♭ 半音下げる</button><button id="trUp">♯ 半音上げる</button><label class="tog"><input type="checkbox" id="sev"> セブンス</label>
+      <select id="preset" aria-label="よくある進行"><option value="">よくある進行を入れる…</option></select></div>
+    <div><h3>このキーに合うコード</h3><div class="chs" id="dia"></div></div>
+    <div><h3>自由に選ぶ(ルートとタイプ)</h3><div class="chs" id="roots"></div><div class="chs" id="quals" style="margin-top:5px"></div></div>
+    <div class="row"><button id="cSplit">半分に分ける</button><button id="cSame">前と同じ</button><button id="cRest">コードなし</button><button id="cIns">＋ 後ろに小節</button><button id="cDel">小節を消す</button></div>
+    <details><summary class="info" style="cursor:pointer">文字で入力する</summary><div class="row" style="margin-top:6px"><input type="text" id="progIn" style="flex:1" aria-label="コード進行" placeholder="例:Am | F | C G | Em"><button id="progSet">選んだ小節から入れる</button></div></details>
+  </div>
+</section>
+
+<section class="card" id="drumSec">
+  <div class="row"><h2>ドラム</h2><span class="info" id="drumInfo"></span><span class="sp"></span><label class="tog"><input type="checkbox" id="drumsOn"> 鳴らす</label></div>
+  <div class="pal">
+    <div class="chs" id="styles"></div>
+    <div class="row"><div class="seg" id="ints"></div>
+      <select id="fill" aria-label="フィルイン"><option value="0">フィルなし</option><option value="2">2 小節ごとにフィル</option><option value="4">4 小節ごとにフィル</option><option value="8">8 小節ごとにフィル</option></select></div>
+    <div class="grid" id="grid"></div>
+    <div class="row"><div class="swing"><span>ハネ</span><input type="range" id="swing" min="0" max="100" step="5" aria-label="ハネの強さ"><output id="swingV"></output></div>
+      <select id="kit" aria-label="ドラムの音"><option value="gm">生ドラム風</option><option value="synth">シンセ</option></select></div>
+  </div>
+</section>
+
+<section class="card" id="mixSec">
+  <h2>音色と音量</h2>
+  <div class="pal">
+    <div class="row"><label class="tog"><input type="checkbox" id="keysOn"> キーボード</label><select id="keysSnd" aria-label="キーボードの音色"></select><select id="keysRhy" aria-label="コードのリズム"></select></div>
+    <div class="row"><label class="tog"><input type="checkbox" id="bassOn"> ベース</label><select id="bassRhy" aria-label="ベースのリズム"></select></div>
+    <label class="tog"><input type="checkbox" id="countIn"> 最初に 1 小節カウント</label>
+  </div>
+  <div class="mix" id="mix"></div>
+</section>
+</div>
+</div>
+
+<div id="toast" hidden role="status"></div>
+<div id="dropOv" hidden>ここに落としてください<br>録音 → メロディ / 曲データ・MIDI → 開く</div>
+
+<dialog id="expDlg"><h2>書き出す</h2>
+  <div class="fmt">
+    <label><input type="radio" name="fmt" value="mp3" checked> <b>MP3</b><small>聴かせる用。LINE などで送りやすい</small></label>
+    <label><input type="radio" name="fmt" value="wav"> <b>WAV</b><small>音質優先。ファイルは大きめ</small></label>
+    <label><input type="radio" name="fmt" value="mid"> <b>MIDI</b><small>ほかの作曲ソフトで続きを作る</small></label>
+    <label><input type="radio" name="fmt" value="json"> <b>曲データ(JSON)</b><small>M-Maker で続きを作る。録音は入らない</small></label>
+  </div>
+  <div id="expAudio"><h3>範囲と内容</h3>
+    <div class="row"><select id="expRange" aria-label="範囲"></select><select id="expRep" aria-label="くり返し"><option value="1">1 回</option><option value="2">2 回くり返す</option><option value="4">4 回くり返す</option></select></div>
+    <div class="row" style="margin-top:6px"><label class="tog"><input type="checkbox" id="expVoice"> 鼻歌の声を入れる</label><label class="tog"><input type="checkbox" id="expMel"> メロディの音符を入れる</label></div>
+    <p class="hint" id="expNote"></p></div>
+  <progress id="expProg" max="1" value="0" hidden></progress><p class="err" id="expErr"></p>
+  <div class="row end"><button data-close>やめる</button><button class="main" id="expGo">書き出す</button></div>
+</dialog>
+
+<dialog id="recDlg"><h2>録音を保存</h2><div id="rsF">
+  <div class="fmt"><label><input type="radio" name="rsw" value="both" checked> <b>伴奏も一緒に</b><small>歌った所の小節だけを、伴奏と重ねて保存</small></label><label><input type="radio" name="rsw" value="voice"> <b>声だけ</b><small>録音をそのまま保存</small></label></div>
+  <div class="row" style="margin-top:10px"><label class="tog"><input type="radio" name="rsf" value="mp3" checked> MP3(送りやすい)</label><label class="tog"><input type="radio" name="rsf" value="wav"> WAV(音質優先)</label></div>
+  <label class="tog" id="rsMelL"><input type="checkbox" id="rsMel"> メロディの音符も鳴らす</label></div>
+  <p class="hint">声と伴奏の大きさは、「音色と音量」のつまみで変えられます。</p>
+  <progress id="rsProg" max="1" value="0" hidden></progress><p class="err" id="rsErr"></p>
+  <div class="row end"><button data-close>やめる</button><button class="main" id="rsGo">保存する</button></div></dialog>
+
+<dialog id="aiDlg"><h2>AI と作る</h2>
+  <p>ChatGPT や Claude などの AI とチャットで曲を作り、ここに貼り付けて開きます。</p>
+  <h3>1. 説明書をコピーして、AI のチャットに貼る</h3>
+  <div class="row"><button class="main" id="aiCopy">説明書をコピー</button><button id="aiCopySong">説明書+今の曲をコピー</button><button id="aiSave">説明書をファイルで保存</button></div>
+  <h3>2. 作りたい曲を AI に伝える</h3><p class="info">例:「切ないバラード。サビは 8 小節で盛り上げて」</p>
+  <h3>3. AI が書いた曲データをここに貼る</h3>
+  <textarea id="aiText" aria-label="AI が書いた曲データ" placeholder="AI の返事をそのまま貼り付けてもかまいません"></textarea>
+  <div class="err" id="aiErr" aria-live="polite"></div>
+  <div class="row end"><button id="aiErrCopy" hidden>AI に渡す文をコピー</button><button data-close>閉じる</button><button class="main" id="aiOpen">曲を開く</button></div>
+</dialog>
+
+<dialog id="newDlg"><h2>新しい曲</h2><p>今の曲は消えます。残したいときは、先に保存してください(「戻す」でも戻せます)。</p>
+  <div class="row" id="newList" style="flex-direction:column;align-items:stretch;margin-top:10px"></div>
+  <div class="row end"><button data-close>やめる</button></div></dialog>
+
+<dialog id="nameDlg"><h2>区切りの名前</h2><form method="dialog" id="nameForm"><input type="text" id="nameIn" maxlength="20" style="width:100%" aria-label="区切りの名前"><div class="row end"><button type="button" data-close>やめる</button><button class="main" value="ok">決める</button></div></form></dialog>
+
+<dialog id="msgDlg"><h2 id="msgT"></h2><div id="msgB" style="white-space:pre-wrap"></div><div class="row end"><button id="msgCopy" hidden>この内容をコピー</button><button class="main" data-close>閉じる</button></div></dialog>
+
+<dialog id="helpDlg"><h2>使い方</h2>
+  <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
+  <h3>鼻歌</h3><ul><li>「● 録音」を押すと 1 小節のカウントが鳴り、そのあと歌います。「止める」かスペースキーで終わると音符になります</li><li>有線のイヤホンがおすすめです。無線のイヤホンは音が遅れて届くので、声がずれたら「声のずれ」で合わせてください(次の録音にも使われます)</li><li>別のアプリで録った録音を使うときは、曲と同じ速さで歌ってください。イヤホンで聴きながら録ると、伴奏の音が入りません</li><li>「ラララ」「タタタ」と区切ると読み取りやすくなります</li><li>余計な音を拾うときは「感度」を左へ、音が細切れになるときは「短い音を強くまとめる」にします。録音し直さなくても、その場で読み直します</li><li>「録音を保存」で、伴奏と重ねた歌、または声だけを保存できます</li><li>録音の声は、曲の速さを変えても伸び縮みしません</li></ul>
+  <h3>持ち込み MIDI</h3><ul><li>「開く」かドラッグ&ドロップで開くと、全部のパートがそのまま鳴ります。「持ち込み MIDI」を押すと欄が開き、パートごとに音、ソロ、音色、音量を変えられます</li><li>「直す」を押すと、そのパートがメロディ欄に移り、音符を編集できます</li><li>書き出し方を選べるときは「フォーマット 1」がおすすめです。パートの名前が残ります</li></ul>
+  <h3>保存</h3><ul><li>「保存」は曲データ(JSON)です。鼻歌の録音も一緒に入り、スマホ版でも曲として開けます(録音は除く)</li><li>作業中の曲はこのパソコンのブラウザにも自動で残りますが、消えることもあるので、こまめに保存してください</li></ul>
+  <h3>キー操作</h3><p>スペース:再生 / 停止(録音中は止める)　← →:小節を移動　Ctrl+Z:戻す　Ctrl+S:保存</p>
+  <h3>使っているもの</h3><p class="info">ドラムの音:TimGM6mb サウンドフォント(GPL-2)(パートの音も同じ)。MP3 の作成:lamejs(LGPL-3.0、github.com/gideonstele/lamejs)。どちらも条件の全文と元のファイルは、公開ページの LICENSES と src フォルダにあります。</p>
+  <div class="row end"><button class="main" data-close>閉じる</button></div></dialog>
+
+<script type="text/plain" id="sfData">/*SF*/</script>
+/*LIBS*/
+</body>
+</html>
