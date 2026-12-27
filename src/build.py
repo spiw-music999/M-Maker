@@ -13,6 +13,7 @@ lame=R('lamejs.iife.js'); assert '</script' not in lame and '</script' not in co
 libs='<script>/* lamejs (@breezystack/lamejs 1.2.7) LGPL-3.0 */\n'+lame+'\n</script>\n<script>\nconst DRUM_WAV='+js(wav)+';\nconst AI_GUIDE='+js(guide)+';\nconst SAMPLES='+js(samples)+';\n</script>\n<script>\n'+code+'\n</script>'
 import gzip
 sf=base64.b64encode(open(H+'TimGM6mb.sf2.gz','rb').read()).decode()
-h=R('page.html').replace('/*SF*/',sf); assert h.count('/*LIBS*/')==1
+h=R('page.html').replace('/*VER*/',R('VERSION').strip()).replace('/*SF*/',sf); assert h.count('/*LIBS*/')==1
 open(''+H+'../index.html','w',encoding='utf-8').write(h.replace('/*LIBS*/',libs))
 print('ok')
+open(H+'../M-Maker_AI用説明書.md','w',encoding='utf-8').write(guide)

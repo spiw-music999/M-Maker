@@ -196,8 +196,10 @@ function render(){
   nowBar=nowStep=-2;
   document.querySelectorAll('[data-v]').forEach(e=>{e.value=S.vol[e.dataset.v];$('v_'+e.dataset.v).textContent=S.vol[e.dataset.v]});
   renderMid();document.querySelectorAll('[data-m=midi],[data-v=midi],#v_midi').forEach(e=>e.hidden=!MID);
-  drawMel();applyVol();applyMid();
+  drawMel();fitProg();applyVol();applyMid();
 }
+/* 曲の流れの高さ:ほかの欄を閉じたぶんだけ広く使う */
+function fitProg(){const H=id=>{const e=$(id);return e.hidden?0:e.offsetHeight+8},v=innerHeight-document.querySelector('header').offsetHeight-H('guide')-H('melSec')-H('midSec')-Math.min(230,H('low'))-86;$('prog').style.setProperty('--ph',Math.max(innerWidth<760?230:170,v)+'px')}
 function focusBar(){const b=$('prog').querySelector('.bar[data-b="'+sel.bar+'"]');if(b){b.focus({preventScroll:true});showBar(b)}}
 function curSym(){const ps=(S.chords[sel.bar]||'').split(' ');return ps.length>1&&sel.h!=null?ps[sel.h]:ps[0]}
 const qualOf=s=>(String(s||'').match(/^[A-G][#b]?(.*?)(\/|$)/)||[])[1];
@@ -215,12 +217,33 @@ function renderPal(){
 let dragA=null;
 const hOf=i=>(S.chords[i]||'').includes(' ')?0:null;
 $('prog').addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch')return; // 指の操作は下の touch 用で受ける(スクロールと区別するため)
   const b=e.target.closest('.bar');if(!b||e.button)return;const i=+b.dataset.b,h=e.target.closest('[data-h]');
   if(e.shiftKey){pick(Math.min(sel.bar,i),null,Math.max(sel.end,i));dragA=null}else{pick(i,h?+h.dataset.h:hOf(i));dragA=i}
   e.preventDefault();unlock();render();focusBar();if(!playing&&dragA!=null)previewChord(curSym());
 });
+const markRange=()=>{document.querySelectorAll('.bar').forEach(x=>x.classList.toggle('rng',+x.dataset.b>=sel.bar&&+x.dataset.b<=sel.end));selText()};
+/* 指:タップ = 1 つ選ぶ、長押ししてなぞる = 範囲、「ここから範囲を選ぶ」→ 最後の小節をタップ = 範囲 */
+let rngMode=false;
+function setRng(on){rngMode=on;$('rngBtn').setAttribute('aria-pressed',on);$('rngBtn').textContent=on?'最後の小節をタップ':'ここから範囲を選ぶ';$('prog').classList.toggle('picking',on)}
+$('rngBtn').onclick=()=>setRng(!rngMode);
+$('prog').addEventListener('contextmenu',e=>{if(e.target.closest('.bar')&&matchMedia('(any-pointer:coarse)').matches)e.preventDefault()});
+$('prog').addEventListener('touchstart',e=>{
+  const b=e.target.closest('.bar');if(!b||e.touches.length>1)return;
+  const i=+b.dataset.b,h=e.target.closest('[data-h]'),hi=h?+h.dataset.h:null,t0=e.touches[0],x0=t0.clientX,y0=t0.clientY,el=e.target,pr=$('prog');let st='wait',y=y0,x=x0,sc=0;
+  const at=()=>{const q=document.elementFromPoint(x,y),c=q&&q.closest('.bar');if(c){const k=+c.dataset.b;pick(Math.min(i,k),null,Math.max(i,k));markRange()}};
+  const tm=setTimeout(()=>{st='range';setRng(false);pick(i);markRange();if(navigator.vibrate)navigator.vibrate(25);
+    sc=setInterval(()=>{const r=pr.getBoundingClientRect(),d=y>r.bottom-28?8:y<r.top+28?-8:0;if(d){pr.scrollTop+=d;at()}},30)},380);
+  const mv=v=>{x=v.touches[0].clientX;y=v.touches[0].clientY;if(st==='range'){v.preventDefault();at()}else if(Math.hypot(x-x0,y-y0)>10){st='scroll';clearTimeout(tm)}};
+  const end=v=>{clearTimeout(tm);clearInterval(sc);el.removeEventListener('touchmove',mv);el.removeEventListener('touchend',end);el.removeEventListener('touchcancel',end);
+    if(st==='range'){v.preventDefault();render()}
+    else if(st==='wait'&&v.type==='touchend'){v.preventDefault();unlock();
+      if(rngMode){setRng(false);pick(Math.min(sel.bar,i),null,Math.max(sel.bar,i));render()}
+      else{pick(i,hi!=null?hi:hOf(i));render();if(!playing)previewChord(curSym())}}};
+  el.addEventListener('touchmove',mv,{passive:false});el.addEventListener('touchend',end,{passive:false});el.addEventListener('touchcancel',end);
+},{passive:true});
 $('prog').addEventListener('pointerover',e=>{if(dragA==null||!(e.buttons&1))return;const b=e.target.closest('.bar');if(!b)return;const i=+b.dataset.b;
-  if(i===dragA&&sel.bar===sel.end)return;pick(Math.min(dragA,i),null,Math.max(dragA,i));document.querySelectorAll('.bar').forEach(x=>x.classList.toggle('rng',+x.dataset.b>=sel.bar&&+x.dataset.b<=sel.end));selText()});
+  if(i===dragA&&sel.bar===sel.end)return;pick(Math.min(dragA,i),null,Math.max(dragA,i));markRange()});
 addEventListener('pointerup',()=>{if(dragA!=null){const r=sel.end>sel.bar;dragA=null;if(r)render()}});
 $('prog').addEventListener('click',e=>{
   const l=e.target.closest('[data-lp]'),d=e.target.closest('[data-dup]');
@@ -439,7 +462,12 @@ addEventListener('dragleave',e=>{if(hasF(e)){dd=Math.max(0,dd-1);if(!dd)$('dropO
 /* ========= 保存 ========= */
 const buf64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const songJson=(rec)=>JSON.stringify({mmaker:1,song:S,...(rec&&REC?{rec:{name:REC.name,mime:REC.mime,anchor:REC.anchor,b64:buf64(REC.bytes)}}:{}),...(rec&&MID?{midi:MID}:{})});
-function saveFile(){download(songJson(true),fileBase()+'.mmk.json','application/json');toast('曲データを保存しました'+(REC||MID?'('+[REC&&'録音',MID&&'持ち込み MIDI'].filter(Boolean).join('と')+'も入っています)。':'。')+'\nダウンロードフォルダを見てください。')}
+let saveKind='json';try{saveKind=localStorage.getItem('mmkpc.save')||'json'}catch(e){}
+function saveFile(){const r=document.querySelector('[name=sv][value="'+saveKind+'"]');if(r)r.checked=true;const x=[REC&&'鼻歌の録音',MID&&'持ち込み MIDI'].filter(Boolean);$('svJ').textContent='M-Maker で続きを作る'+(x.length?'。'+x.join('と')+'も入る':'');$('saveDlg').showModal();$('saveGo').focus()}
+$('saveGo').onclick=()=>{saveKind=document.querySelector('[name=sv]:checked').value;try{localStorage.setItem('mmkpc.save',saveKind)}catch(e){}
+  const j=saveKind!=='mid',m=saveKind!=='json';if(j)download(songJson(true),fileBase()+'.mmk.json','application/json');
+  if(m){const go=()=>download(toMidi(0,S.chords.length,1),fileBase()+'.mid','audio/midi');j?setTimeout(go,400):go()}
+  $('saveDlg').close();toast((j&&m?'曲データと MIDI':m?'MIDI':'曲データ')+'を保存しました。\nダウンロードフォルダを見てください。')};
 $('saveBtn').onclick=saveFile;
 
 /* ========= MIDI 書き出し ========= */
@@ -630,7 +658,11 @@ $('newBtn').onclick=()=>$('newDlg').showModal();
 [['まっさらな曲(8 小節)',null],...SAMPLES.map(s=>[s.song.title,s])].forEach(([n,j])=>{const b=document.createElement('button');b.textContent=n;b.onclick=async()=>{$('newDlg').close();await openSong(j?checkSong(j):{song:clone(DEF)},'新しい曲')};$('newList').append(b)});
 $('helpBtn').onclick=()=>$('helpDlg').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{if(!busy)b.closest('dialog').close()});
-$('guideX').onclick=()=>{$('guide').hidden=true;try{localStorage.setItem('mmkpc.guide','1')}catch(e){}};
+/* 欄の開け閉め。閉じた欄は次に開いたときも閉じたまま */
+const folds={};
+function applyFold(k){const b=document.querySelector('[data-fold="'+k+'"]'),x=!!folds[k];document.querySelector('[data-box="'+k+'"]').classList.toggle('folded',x);b.setAttribute('aria-expanded',!x);b.firstChild.textContent=x?'▶':'▼'}
+document.querySelectorAll('[data-fold]').forEach(b=>{const k=b.dataset.fold;try{const v=localStorage.getItem('mmkpc.fold.'+k);folds[k]=v!=null?v==='1':k==='guide'&&localStorage.getItem('mmkpc.guide')==='1'}catch(e){}
+  applyFold(k);b.onclick=()=>{folds[k]=!folds[k];try{localStorage.setItem('mmkpc.fold.'+k,folds[k]?'1':'0')}catch(e){}applyFold(k);fitProg()}});
 
 /* ========= キー操作 ========= */
 addEventListener('keydown',e=>{
@@ -650,6 +682,6 @@ addEventListener('keyup',e=>{if(e.key===' '&&e.target.closest('button'))e.preven
 let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(render)});
 
 /* ========= 起動 ========= */
-try{const t=localStorage.getItem('mmkpc.song');if(t){const r=checkSong({song:JSON.parse(t)});if(!r.errs.length)S=r.song}$('guide').hidden=localStorage.getItem('mmkpc.guide')==='1'}catch(e){}
+try{const t=localStorage.getItem('mmkpc.song');if(t){const r=checkSong({song:JSON.parse(t)});if(!r.errs.length)S=r.song}}catch(e){}
 render();loadKit();loadRec();loadMid();requestAnimationFrame(frame);
 }

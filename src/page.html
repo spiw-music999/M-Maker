@@ -39,7 +39,7 @@ section.card{background:var(--p1);border:1px solid var(--ln);border-radius:12px;
 .tog input{width:17px;height:17px;margin:0}
 .hint{font-size:12px;color:var(--mut);margin:4px 0 0}
 #songSec{flex:1 1 auto;display:flex;flex-direction:column}
-#prog{display:flex;flex-wrap:wrap;gap:8px 0;margin-top:8px;align-content:flex-start;overflow-y:auto;max-height:max(170px,calc(100vh - 700px));min-height:104px;position:relative;user-select:none;padding:2px}
+#prog{display:flex;flex-wrap:wrap;gap:8px 0;margin-top:8px;align-content:flex-start;overflow-y:auto;max-height:var(--ph,220px);min-height:104px;position:relative;user-select:none;padding:2px}
 .blk{flex:0 0 auto;padding-right:8px}
 .bh{display:flex;gap:4px;align-items:center;height:28px;margin-bottom:4px;border-radius:6px;padding:0 4px 0 0;overflow:hidden;background:color-mix(in srgb,var(--c) 26%,var(--p1));border-left:4px solid var(--c)}
 .bh.no{background:none;border-left:0;color:var(--mut);font-size:12px}
@@ -73,8 +73,14 @@ section.card{background:var(--p1);border:1px solid var(--ln);border-radius:12px;
 #ph{position:absolute;top:0;width:2px;height:186px;background:var(--grn);pointer-events:none;left:0}
 #dropOv{position:fixed;inset:0;z-index:50;background:rgba(14,19,26,.9);border:3px dashed var(--amb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:700;color:var(--amb);pointer-events:none}
 .closed #melTools>button:not(#melTog),.closed #melGridBox,.closed #melOpts,.closed #melOpts2,.closed #melEditHint{display:none}
-.melClosed #songSec{flex:0 1 auto}.melClosed #prog{max-height:max(170px,calc(100vh - 480px))}
+.melClosed #songSec{flex:0 1 auto}
 #melOpts2 input{width:130px}
+.folded>:not(.fh),.folded>.fh .info{display:none!important}#io.folded{display:none}
+#ioG{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}#io{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:1400px){header,#ioG,#io{gap:6px}#title{width:130px}header button:not(#play):not(.box button),header .btn{padding:0 9px}header .secT{padding:0 4px 0 0}}.logo small{font-size:11px;font-weight:400;color:var(--mut)}
+#rngBtn{display:none}@media(any-pointer:coarse){#rngBtn{display:inline-block}}
+.bar{-webkit-touch-callout:none;-webkit-user-select:none;touch-action:pan-y}.picking .bar{border-style:dashed}
+@media(max-width:760px){#io{order:9;width:100%}}
 .secT{background:none;border-color:transparent;font-weight:700;padding:0 8px 0 0}.arr{display:inline-block;width:16px;font-size:11px;color:var(--amb)}
 #midList{position:relative;margin-top:6px}
 .mrow{display:grid;grid-template-columns:120px 34px 42px 170px 80px 46px minmax(0,1fr);gap:6px;align-items:center;border-top:1px solid var(--ln);padding:2px 0}
@@ -131,28 +137,32 @@ progress{width:100%;accent-color:var(--amb)}
 <body>
 <div class="app">
 <header>
-  <div class="logo">M<b>-</b>Maker</div>
+  <div class="logo">M<b>-</b>Maker <small id="ver">v/*VER*/</small></div>
   <input type="text" id="title" maxlength="60" placeholder="曲名を入れる" aria-label="曲名">
   <button id="play" aria-label="再生" title="再生 / 停止(スペースキー)">▶</button>
   <div class="box pos"><b id="posV">1 : 1</b><span id="posL">小節:拍</span></div>
   <div class="box"><button id="bpmDn" aria-label="遅くする">−</button><input type="number" id="bpm" min="40" max="240" aria-label="テンポ"><button id="bpmUp" aria-label="速くする">＋</button>速さ</div>
   <button id="undo" title="Ctrl+Z">↶ 戻す</button><button id="redo" title="Ctrl+Y">↷ やり直す</button>
   <div class="sp"></div>
+  <div id="ioG"><button class="secT" data-fold="io" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> 入出力</button>
+  <div id="io" data-box="io">
   <button id="newBtn">新しい曲</button>
   <label class="btn" style="display:inline-flex;align-items:center" tabindex="0" id="openLab">開く<input type="file" id="openFile" accept=".json,.mmk,.txt,.mid,.midi" hidden></label>
-  <button id="saveBtn" title="曲データ(JSON)で保存 Ctrl+S">保存</button>
+  <button id="saveBtn" title="曲データ(JSON)か MIDI で保存 Ctrl+S">保存</button>
   <button id="aiBtn">AI と作る</button>
   <button id="expBtn" class="main">書き出す</button>
-  <button id="helpBtn" aria-label="使い方">？</button>
+  </div>
+  <button id="helpBtn" aria-label="使い方">？</button></div>
 </header>
 
-<div id="guide">
-  <div class="row"><b>はじめての方へ</b><a href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener" style="color:var(--amb)">動画つきトリセツを見る</a><span class="sp"></span><button id="guideX">閉じる</button></div>
+<div id="guide" data-box="guide">
+  <div class="row fh"><button class="secT" data-fold="guide" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> はじめての方へ</button><a href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener" style="color:var(--amb)">動画つきトリセツを見る</a></div>
   <ol><li>▶ を押すと、ドラムとコードが流れます</li><li>上の小節をクリックし、下のコードを押すと入れ替わります</li><li>真ん中の「● 録音」を押して歌うと、メロディになります</li><li>「書き出す」で MP3 にして聴かせられます</li></ol>
 </div>
 
 <section class="card" id="songSec">
   <div class="row"><h2>曲の流れ</h2><span class="info" id="selInfo"></span><span class="sp"></span>
+    <button id="rngBtn" aria-pressed="false">ここから範囲を選ぶ</button>
     <select id="secSel" aria-label="選んだ小節に区切りを付ける"></select>
     <button id="playSel">▶ 選んだ所から</button>
     <button id="loopSel" aria-pressed="false">選んだ所をくり返す</button>
@@ -205,8 +215,8 @@ progress{width:100%;accent-color:var(--amb)}
 </section>
 
 <div id="low">
-<section class="card" id="chordSec">
-  <div class="row"><h2>コード</h2><span class="info">押すと、選んだ小節に入って次へ進みます</span></div>
+<section class="card" id="chordSec" data-box="chord">
+  <div class="row fh"><button class="secT" data-fold="chord" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> コード</button><span class="info">押すと、選んだ小節に入って次へ進みます</span></div>
   <div class="pal">
     <div class="row"><select id="keySel" aria-label="キー"></select><button id="trDn">♭ 半音下げる</button><button id="trUp">♯ 半音上げる</button><label class="tog"><input type="checkbox" id="sev"> セブンス</label>
       <select id="preset" aria-label="よくある進行"><option value="">よくある進行を入れる…</option></select></div>
@@ -217,8 +227,8 @@ progress{width:100%;accent-color:var(--amb)}
   </div>
 </section>
 
-<section class="card" id="drumSec">
-  <div class="row"><h2>ドラム</h2><span class="info" id="drumInfo"></span><span class="sp"></span><label class="tog"><input type="checkbox" id="drumsOn"> 鳴らす</label></div>
+<section class="card" id="drumSec" data-box="drum">
+  <div class="row fh"><button class="secT" data-fold="drum" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> ドラム</button><span class="info" id="drumInfo"></span><span class="sp"></span><label class="tog"><input type="checkbox" id="drumsOn"> 鳴らす</label></div>
   <div class="pal">
     <div class="chs" id="styles"></div>
     <div class="row"><div class="seg" id="ints"></div>
@@ -229,8 +239,8 @@ progress{width:100%;accent-color:var(--amb)}
   </div>
 </section>
 
-<section class="card" id="mixSec">
-  <h2>音色と音量</h2>
+<section class="card" id="mixSec" data-box="mix">
+  <div class="row fh"><button class="secT" data-fold="mix" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> 音色と音量</button></div>
   <div class="pal">
     <div class="row"><label class="tog"><input type="checkbox" id="keysOn"> キーボード</label><select id="keysSnd" aria-label="キーボードの音色"></select><select id="keysRhy" aria-label="コードのリズム"></select></div>
     <div class="row"><label class="tog"><input type="checkbox" id="bassOn"> ベース</label><select id="bassRhy" aria-label="ベースのリズム"></select></div>
@@ -248,7 +258,7 @@ progress{width:100%;accent-color:var(--amb)}
   <div class="fmt">
     <label><input type="radio" name="fmt" value="mp3" checked> <b>MP3</b><small>聴かせる用。LINE などで送りやすい</small></label>
     <label><input type="radio" name="fmt" value="wav"> <b>WAV</b><small>音質優先。ファイルは大きめ</small></label>
-    <label><input type="radio" name="fmt" value="mid"> <b>MIDI</b><small>ほかの作曲ソフトで続きを作る</small></label>
+    <label><input type="radio" name="fmt" value="mid"> <b>MIDI(フォーマット 1)</b><small>ほかの作曲ソフトで続きを作る</small></label>
     <label><input type="radio" name="fmt" value="json"> <b>曲データ(JSON)</b><small>M-Maker で続きを作る。録音は入らない</small></label>
   </div>
   <div id="expAudio"><h3>範囲と内容</h3>
@@ -258,6 +268,15 @@ progress{width:100%;accent-color:var(--amb)}
   <progress id="expProg" max="1" value="0" hidden></progress><p class="err" id="expErr"></p>
   <div class="row end"><button data-close>やめる</button><button class="main" id="expGo">書き出す</button></div>
 </dialog>
+
+<dialog id="saveDlg"><h2>曲を保存</h2>
+  <div class="fmt" id="saveFmt">
+    <label><input type="radio" name="sv" value="json" checked> <b>曲データ(JSON)</b><small id="svJ">M-Maker で続きを作る</small></label>
+    <label><input type="radio" name="sv" value="mid"> <b>MIDI(フォーマット 1)</b><small>ほかの作曲ソフトで開く。パートごとに分かれる</small></label>
+    <label><input type="radio" name="sv" value="both"> <b>両方</b><small>2 つのファイルを保存</small></label>
+  </div>
+  <p class="hint">鼻歌の声は曲データにだけ入ります。声ごと聴かせるときは「書き出す」で MP3 にしてください。</p>
+  <div class="row end"><button data-close>やめる</button><button class="main" id="saveGo">保存する</button></div></dialog>
 
 <dialog id="recDlg"><h2>録音を保存</h2><div id="rsF">
   <div class="fmt"><label><input type="radio" name="rsw" value="both" checked> <b>伴奏も一緒に</b><small>歌った所の小節だけを、伴奏と重ねて保存</small></label><label><input type="radio" name="rsw" value="voice"> <b>声だけ</b><small>録音をそのまま保存</small></label></div>
@@ -286,12 +305,12 @@ progress{width:100%;accent-color:var(--amb)}
 
 <dialog id="msgDlg"><h2 id="msgT"></h2><div id="msgB" style="white-space:pre-wrap"></div><div class="row end"><button id="msgCopy" hidden>この内容をコピー</button><button class="main" data-close>閉じる</button></div></dialog>
 
-<dialog id="helpDlg"><h2>使い方</h2>
+<dialog id="helpDlg"><h2>使い方 <small class="info">M-Maker v/*VER*/</small></h2>
   <p><a class="btn main" id="manLink" style="display:inline-flex;align-items:center;text-decoration:none" href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener">動画つきトリセツを開く</a></p><p class="info">実際の画面の動きを見ながら、順番に覚えられます。</p>
-  <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
+  <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>スマホでは、長押ししてからなぞるか、「ここから範囲を選ぶ」を押して最後の小節をタップします</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
   <h3>鼻歌</h3><ul><li>「● 録音」を押すと 1 小節のカウントが鳴り、曲が始まります。「止める」かスペースキーで終わると音符になります</li><li>有線のイヤホンがおすすめです。無線のイヤホンは音が遅れて届くので、声がずれたら「声のずれ」で合わせてください(次の録音にも使われます)</li><li>別のアプリで録った録音を使うときは、曲と同じ速さで歌ってください。イヤホンで聴きながら録ると、伴奏の音が入りません</li><li>「ラララ」「タタタ」と区切ると読み取りやすくなります</li><li>余計な音を拾うときは「感度」を左へ、音が細切れになるときは「短い音を強くまとめる」にします。録音し直さなくても、その場で読み直します</li><li>1 小節目より前から食って入る歌は、カウントの間に歌い始めてかまいません</li><li>スピーカーで聴きながら録ると、マイクに入った伴奏を自動で消します。きれいに録るにはイヤホンがおすすめです</li><li>「録音を保存」で、伴奏と重ねた歌、または声だけを保存できます</li><li>録音の声は、曲の速さを変えても伸び縮みしません</li></ul>
   <h3>持ち込み MIDI</h3><ul><li>「開く」かドラッグ&ドロップで開くと、全部のパートがそのまま鳴ります。「持ち込み MIDI」を押すと欄が開き、パートごとに音、ソロ、音色、音量を変えられます</li><li>「直す」を押すと、そのパートがメロディ欄に移り、音符を編集できます</li><li>書き出し方を選べるときは「フォーマット 1」がおすすめです。パートの名前が残ります</li></ul>
-  <h3>保存</h3><ul><li>「保存」は曲データ(JSON)です。鼻歌の録音も一緒に入り、スマホ版でも曲として開けます(録音は除く)</li><li>作業中の曲はこのパソコンのブラウザにも自動で残りますが、消えることもあるので、こまめに保存してください</li></ul>
+  <h3>保存</h3><ul><li>「保存」では、曲データ(JSON)か MIDI(フォーマット 1)、または両方を選べます。続きを M-Maker で作るなら曲データです。鼻歌の録音も一緒に入り、スマホ版でも曲として開けます(録音は除く)</li><li>作業中の曲はこのパソコンのブラウザにも自動で残りますが、消えることもあるので、こまめに保存してください</li></ul>
   <h3>キー操作</h3><p>スペース:再生 / 停止(録音中は止める)　← →:小節を移動　Ctrl+Z:戻す　Ctrl+S:保存</p>
   <h3>使っているもの</h3><p class="info">ドラムの音:TimGM6mb サウンドフォント(GPL-2)(パートの音も同じ)。MP3 の作成:lamejs(LGPL-3.0、github.com/gideonstele/lamejs)。どちらも条件の全文と元のファイルは、公開ページの LICENSES と src フォルダにあります。</p>
   <div class="row end"><button class="main" data-close>閉じる</button></div></dialog>
