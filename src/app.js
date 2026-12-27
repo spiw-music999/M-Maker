@@ -16,7 +16,9 @@ let toastT=0;function toast(t){$('toast').textContent=t;$('toast').hidden=false;
 function msg(title,body,copy){$('msgT').textContent=title;$('msgB').textContent=body;$('msgCopy').hidden=!copy;$('msgCopy').onclick=()=>copyText(copy);$('msgDlg').showModal()}
 async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;(document.querySelector('dialog[open]')||document.body).append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok){toast('コピーできませんでした。');return}}toast('コピーしました。')}
 function download(data,name,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
-const fileBase=()=>(S.title||'無題の曲').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'無題の曲';
+/* 保存するファイルの名前。先頭に保存した日(例:20261226_曲名) */
+const today8=()=>{const d=new Date(),z=v=>String(v).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())};
+const fileBase=()=>today8()+'_'+((S.title||'無題の曲').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'無題の曲');
 
 /* 録音と持ち込み MIDI は大きいので IndexedDB に残す */
 function keepMid(){if(MID===midSaved)return;clearTimeout(midT);midT=setTimeout(async()=>{const m=MID;try{const d=await idb(),t=d.transaction('f','readwrite').objectStore('f');if(m)t.put(m,'mid');else t.delete('mid');midSaved=m}catch(e){}},300)}
@@ -451,7 +453,7 @@ const errText=e=>'M-Maker で曲データを開いたら、次の問題があり
 async function openFile(f){
   unlock();const n=f.name.toLowerCase();
   if(/\.(json|mmk|txt)$/.test(n)||f.type==='application/json'){const r=readSong(await f.text());if(r.errs.length)return msg('「'+f.name+'」を開けませんでした',r.errs.slice(0,12).join('\n'),errText(r.errs));await openSong(r);toast('「'+(S.title||f.name)+'」を開きました。')}
-  else if(/\.midi?$/.test(n)){try{const r=readMidi(new Uint8Array(await f.arrayBuffer()));r.song.title=/[^\d\W_]|[^\x00-\x7f]/.test(r.song.title)&&!/^(untitled|無題|track|seq)/i.test(r.song.title)?r.song.title:f.name.replace(/\.midi?$/i,'').slice(0,60);await openSong(r,'MIDI を開く');msg('MIDI を開きました',r.notes.join('\n'))}catch(e){msg('MIDI を開けませんでした',e.jp||'ファイルの中身を読み取れませんでした。')}}
+  else if(/\.midi?$/.test(n)){try{const r=readMidi(new Uint8Array(await f.arrayBuffer()));r.song.title=/[^\d\W_]|[^\x00-\x7f]/.test(r.song.title)&&!/^(untitled|無題|track|seq)/i.test(r.song.title)?r.song.title:f.name.replace(/\.midi?$/i,'').replace(/^\d{8}_/,'').slice(0,60);await openSong(r,'MIDI を開く');msg('MIDI を開きました',r.notes.join('\n'))}catch(e){msg('MIDI を開けませんでした',e.jp||'ファイルの中身を読み取れませんでした。')}}
   else loadHum(f);
 }
 $('openFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
@@ -645,9 +647,10 @@ $('expGo').onclick=async()=>{
 
 /* ========= AI と作る・新しい曲・使い方 ========= */
 $('aiBtn').onclick=()=>{$('aiErr').textContent='';$('aiErrCopy').hidden=true;$('aiDlg').showModal()};
+$('aiNo').textContent='説明書-'+AI_GUIDE_NO;
 $('aiCopy').onclick=()=>copyText(AI_GUIDE);
 $('aiCopySong').onclick=()=>copyText(AI_GUIDE+'\n\n## 今の曲データ(これを元に直してください)\n\n```json\n'+songJson(false)+'\n```\n');
-$('aiSave').onclick=()=>download(AI_GUIDE,'M-Maker_AI用説明書.md','text/markdown');
+$('aiSave').onclick=()=>download(AI_GUIDE,'M-Maker_AI用説明書-'+AI_GUIDE_NO+'.md','text/markdown');
 let aiE=[];
 $('aiText').oninput=()=>{$('aiErr').textContent='';$('aiErrCopy').hidden=true};
 $('aiOpen').onclick=async()=>{const t=$('aiText').value;if(!t.trim()){$('aiErr').textContent='AI が書いた曲データを貼り付けてください。';return}const r=readSong(t);aiE=r.errs;if(aiE.length){$('aiErr').textContent='このままでは開けません。下のボタンでコピーして、AI に渡すと直してくれます。\n'+aiE.slice(0,8).map(x=>'・'+x).join('\n')+(aiE.length>8?'\n・ほか '+(aiE.length-8)+' 件':'');$('aiErrCopy').hidden=false;return}
