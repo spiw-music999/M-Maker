@@ -142,7 +142,6 @@ progress{width:100%;accent-color:var(--amb)}
   <button id="play" aria-label="再生" title="再生 / 停止(スペースキー)">▶</button>
   <div class="box pos"><b id="posV">1 : 1</b><span id="posL">小節:拍</span></div>
   <div class="box"><button id="bpmDn" aria-label="遅くする">−</button><input type="number" id="bpm" min="40" max="240" aria-label="テンポ"><button id="bpmUp" aria-label="速くする">＋</button>速さ</div>
-  <button id="undo" title="Ctrl+Z">↶ 戻す</button><button id="redo" title="Ctrl+Y">↷ やり直す</button>
   <div class="sp"></div>
   <div id="ioG"><button class="secT" data-fold="io" aria-expanded="true"><span class="arr" aria-hidden="true">▼</span> 入出力</button>
   <div id="io" data-box="io">
@@ -161,7 +160,7 @@ progress{width:100%;accent-color:var(--amb)}
 </div>
 
 <section class="card" id="songSec">
-  <div class="row"><h2>曲の流れ</h2><span class="info" id="selInfo"></span><span class="sp"></span>
+  <div class="row"><h2>曲の流れ</h2><button id="undo" title="曲への変更をひとつ前に戻す(Ctrl+Z)">↶ 戻す</button><button id="redo" title="戻したものをもう一度やる(Ctrl+Y)">↷ やり直す</button><span class="info" id="selInfo"></span><span class="sp"></span>
     <button id="rngBtn" aria-pressed="false">ここから範囲を選ぶ</button>
     <select id="secSel" aria-label="選んだ小節に区切りを付ける"></select>
     <button id="playSel">▶ 選んだ所から</button>
@@ -288,9 +287,9 @@ progress{width:100%;accent-color:var(--amb)}
 
 <dialog id="aiDlg"><h2>AI と作る</h2>
   <p>ChatGPT や Claude などの AI とチャットで曲を作り、ここに貼り付けて開きます。</p>
-  <h3>1. 説明書をコピーして、AI のチャットに貼る</h3>
+  <h3>1. 説明書をコピーして、AI のチャットに貼る(ファイルで渡しても同じ)</h3>
   <div class="row"><button class="main" id="aiCopy">説明書をコピー</button><button id="aiCopySong">説明書+今の曲をコピー</button><button id="aiSave">説明書をファイルで保存</button></div>
-  <h3>2. 作りたい曲を AI に伝える</h3><p class="info">例:「切ないバラード。サビは 8 小節で盛り上げて」</p>
+  <h3>2. AI の提案を見て「OK」と返す</h3><p class="info">コード譜の PDF や写真があれば、一緒に渡します。文章はなくてもかまいません。AI がテンポや曲調を先に提案するので、よければ「OK」、変えたい所があればそこだけ伝えます。</p>
   <h3>3. AI が書いた曲データをここに貼る</h3>
   <textarea id="aiText" aria-label="AI が書いた曲データ" placeholder="AI の返事をそのまま貼り付けてもかまいません"></textarea>
   <div class="err" id="aiErr" aria-live="polite"></div>
@@ -307,7 +306,7 @@ progress{width:100%;accent-color:var(--amb)}
 
 <dialog id="helpDlg"><h2>使い方 <small class="info">M-Maker v/*VER*/</small></h2>
   <p><a class="btn main" id="manLink" style="display:inline-flex;align-items:center;text-decoration:none" href="https://spiw-music999.github.io/M-Maker/manual.html" target="_blank" rel="noopener">動画つきトリセツを開く</a></p><p class="info">実際の画面の動きを見ながら、順番に覚えられます。</p>
-  <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>スマホでは、長押ししてからなぞるか、「ここから範囲を選ぶ」を押して最後の小節をタップします</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
+  <h3>小節と区切り</h3><ul><li>小節をクリックで選び、ドラッグか Shift+クリックで範囲を選びます</li><li>スマホでは、長押ししてからなぞるか、「ここから範囲を選ぶ」を押して最後の小節をタップします</li><li>「区切りを付ける」で、選んだ範囲にイントロやサビの名前が付きます</li><li>「戻す」「やり直す」は、コード、区切り、速さ、ドラム、音色、メロディ、録音、曲を開いたことなど、曲への変更すべてに効きます。保存や書き出しには関係ありません</li><li>区切りの「くり返す」でそこだけ流れ、「複製」で同じものが後ろに増えます</li></ul>
   <h3>鼻歌</h3><ul><li>「● 録音」を押すと 1 小節のカウントが鳴り、曲が始まります。「止める」かスペースキーで終わると音符になります</li><li>有線のイヤホンがおすすめです。無線のイヤホンは音が遅れて届くので、声がずれたら「声のずれ」で合わせてください(次の録音にも使われます)</li><li>別のアプリで録った録音を使うときは、曲と同じ速さで歌ってください。イヤホンで聴きながら録ると、伴奏の音が入りません</li><li>「ラララ」「タタタ」と区切ると読み取りやすくなります</li><li>余計な音を拾うときは「感度」を左へ、音が細切れになるときは「短い音を強くまとめる」にします。録音し直さなくても、その場で読み直します</li><li>1 小節目より前から食って入る歌は、カウントの間に歌い始めてかまいません</li><li>スピーカーで聴きながら録ると、マイクに入った伴奏を自動で消します。きれいに録るにはイヤホンがおすすめです</li><li>「録音を保存」で、伴奏と重ねた歌、または声だけを保存できます</li><li>録音の声は、曲の速さを変えても伸び縮みしません</li></ul>
   <h3>持ち込み MIDI</h3><ul><li>「開く」かドラッグ&ドロップで開くと、全部のパートがそのまま鳴ります。「持ち込み MIDI」を押すと欄が開き、パートごとに音、ソロ、音色、音量を変えられます</li><li>「直す」を押すと、そのパートがメロディ欄に移り、音符を編集できます</li><li>書き出し方を選べるときは「フォーマット 1」がおすすめです。パートの名前が残ります</li></ul>
   <h3>保存</h3><ul><li>「保存」では、曲データ(JSON)か MIDI(フォーマット 1)、または両方を選べます。続きを M-Maker で作るなら曲データです。鼻歌の録音も一緒に入り、スマホ版でも曲として開けます(録音は除く)</li><li>作業中の曲はこのパソコンのブラウザにも自動で残りますが、消えることもあるので、こまめに保存してください</li></ul>

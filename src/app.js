@@ -307,7 +307,8 @@ $('styles').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const
 $('ints').onclick=e=>{const b=e.target.closest('[data-it]');if(b)change('強さ',()=>S.drums.int=b.dataset.it)};
 $('grid').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;const k=c.dataset.k,i=+c.dataset.s,n=stepsPerBar();
   change('ドラムの手直し',()=>{const p=clone(basePattern()),s=[...grid(p[k]||'',n)];s[i]=s[i]==='.'?'x':s[i]==='x'?'o':'.';p[k]=s.join('');for(const q in p)p[q]=grid(p[q],n);S.drums.custom=p});if(playing===false&&ctx)drum(k,ctx.currentTime+.01,2)};
-$('mix').oninput=e=>{const k=e.target.dataset.v;S.vol[k]=+e.target.value;$('v_'+k).textContent=e.target.value;applyVol();applyMid()};$('mix').onchange=save;
+let mixB=null; // 音量も「戻す」の対象にする(つまみを動かし始める前の状態を覚えておく)
+$('mix').oninput=e=>{if(!mixB)mixB=state('音量');const k=e.target.dataset.v;S.vol[k]=+e.target.value;$('v_'+k).textContent=e.target.value;applyVol();applyMid()};$('mix').onchange=()=>{if(mixB){hist.push(mixB);if(hist.length>80)hist.shift();fut.length=0;mixB=null}render();save()};
 
 /* ========= 操作:鼻歌 ========= */
 const melStat=t=>$('melStat').textContent=t;
