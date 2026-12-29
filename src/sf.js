@@ -45,7 +45,13 @@ function sfNote(drumKit,prog,key,vel,t,dur,out,cents){
       if(end>T2)G.exponentialRampToValueAtTime(fl(lv(Math.min(T3,end))),t+Math.min(T3,end));
       if(end>T3)G.setValueAtTime(fl(lv(end)),t+end);
       G.setTargetAtTime(0,t+end,rl/9);
-      let node=s;const fc=add(8,13500);if(fc<13000){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.min(20000,8.176*Math.pow(2,fc/1200));f.Q.value=Math.max(0,add(9,0)/10-3);node.connect(f);node=f}
+      let node=s;const fc=add(8,13500),me=add(11,0);
+      // こもり具合(フィルター)。me = 鳴った瞬間に開く量(セント)。開く → 保つ → 閉じる の時間も音源の指定どおりにする
+      if(Math.min(fc,fc+me)<13000){const f=ctx.createBiquadFilter(),F=f.frequency,hz=c=>Math.max(20,Math.min(20000,ctx.sampleRate*.49,8.176*Math.pow(2,c/1200)));f.type='lowpass';f.Q.value=Math.max(0,add(9,0)/10-3);F.value=hz(fc);
+        if(me){const D=tc(25),A=tc(26),H=tc(27)*Math.pow(2,(60-k)*(g[31]||0)/1200),C=tc(28)*Math.pow(2,(60-k)*(g[32]||0)/1200),sm=Math.max(0,Math.min(1000,add(29,0)))/1000,t1=t+D+A,t2=t1+H;
+          F.setValueAtTime(hz(A>.002?fc:fc+me),t);if(A>.002){F.setValueAtTime(hz(fc),t+D);F.exponentialRampToValueAtTime(hz(fc+me),t1)}
+          if(sm>0){F.setValueAtTime(hz(fc+me),t2);F.exponentialRampToValueAtTime(hz(fc+me*(1-sm)),t2+Math.max(.002,C*sm))}}
+        node.connect(f);node=f}
       node.connect(e).connect(out);s.start(t,off);s.stop(t+end+rl);
       const x=g[57];if(x){const q=prog+':'+x;if(exclu[q]&&exclu[q].t<t-.001)exclu[q].l.forEach(o=>{o.gain.cancelScheduledValues(t);o.gain.setTargetAtTime(0,t,.01)});if(!exclu[q]||exclu[q].t<t-.001)exclu[q]={t,l:[]};exclu[q].l.push(e)}
       s.onended=()=>{try{e.disconnect()}catch(er){}};
